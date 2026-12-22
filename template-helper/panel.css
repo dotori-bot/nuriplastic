@@ -2,7 +2,7 @@
 @media(prefers-color-scheme:dark){:root{--bg:#151a18;--card:#1f2623;--ink:#eaf0ed;--mute:#a4b2ac;--line:#36403c;--main:#7fd1b4;--on:#0f1f19;--soft:#26382f;--gold:#ffd880;--goldbg:#43360f;--red:#ff9d94}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Pretendard,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
-nav{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-bottom:1px solid var(--line)}
+nav{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-bottom:1px solid var(--line)}
 nav button{border:0;border-radius:0;background:none;min-height:46px;padding:0 4px;color:var(--mute);border-bottom:3px solid transparent}
 nav button[aria-selected=true]{color:var(--main);border-color:var(--main);font-weight:700}
 main{padding:16px;max-width:760px;margin:auto}
@@ -42,3 +42,7 @@ h2 b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius
 .strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:6px}.strip img{display:block;width:100%;height:64px;object-fit:contain;background:var(--card);border:1px solid var(--line);border-radius:6px}
 .picks{padding-left:20px;margin:0}.picks li{margin:4px 0}
 #coverList .tiles{max-height:300px;overflow:auto}
+#check .switch{margin:6px 0;font-weight:400}
+.items{list-style:none;padding:0;margin:0}.items li{padding:8px 0;border-top:1px solid var(--line)}.items li:first-child{border:0}.items p{margin:2px 0;font-size:13px}.items a{font-size:12px}
+.items label{display:flex;gap:8px;color:var(--ink);font-size:14px;font-weight:700;margin:0}.items input{flex:none;width:18px;height:18px;accent-color:var(--main)}
+.fixes{border-color:var(--red)}.fixes h3{color:var(--red)}

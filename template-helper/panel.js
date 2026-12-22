@@ -4,6 +4,7 @@ import { chart, chartDay, isoDay } from './lib/trend.js';
 import { PAGES, cleanContent, contentFor, deckOf, draw, pageText } from './lib/deck.js';
 import { FORMATS, LAYOUTS, aiPrompt, drafts, parseAi } from './lib/design.js';
 import { CHECKS, DEFAULT_RULES, MIN, TOPICS, TYPE_PAGE, analyze, compare, palettesFor, principle, recommend, scanCovers, shape, topicOf } from './lib/reference.js';
+import { EYE, SOURCES, SPEC, cleanKeywords, cleanName, inspect, splitKeywords } from './lib/guide.js';
 import { allowed, download, extraOrigins, numberSheet, scanPage, svgToPng, toAsset } from './lib/assets.js';
 
 const $ = (id) => document.getElementById(id);
@@ -37,12 +38,12 @@ const activeTab = async () => (await chrome.tabs.query({ active: true, currentWi
 
 // ── 탭
 function open(name) {
-  for (const n of ['collect', 'trend', 'draft']) { $(n).hidden = n !== name; $('t-' + n).setAttribute('aria-selected', n === name); $('t-' + n).tabIndex = n === name ? 0 : -1; }
+  for (const n of ['collect', 'trend', 'draft', 'check']) { $(n).hidden = n !== name; $('t-' + n).setAttribute('aria-selected', n === name); $('t-' + n).tabIndex = n === name ? 0 : -1; }
   store.set({ tab: name });
 }
 document.querySelectorAll('nav button').forEach((b, i, all) => {
   b.onclick = () => open(b.id.slice(2));
-  b.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = all[(i + d + 3) % 3]; n.click(); n.focus(); } };
+  b.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = all[(i + d + all.length) % all.length]; n.click(); n.focus(); } };
 });
 
 // ── 키워드 콜렉터
@@ -304,7 +305,7 @@ function shots(designs) {
 }
 async function savePng(d) {
   const f = FORMATS[d.format], deck = d.deck ?? d.title;
-  const tail = d.content ? `_${d.rank ?? ''}${String(d.no ?? 1).padStart(2, '0')}_${nameOf(d)}` : '_시안';
+  const tail = d.content ? `_${d.rank ? d.rank + '순위_' : ''}${String(d.no ?? 1).padStart(2, '0')}_${nameOf(d)}` : '_시안';
   saveFile(await svgToPng(draw(d, S.images), f.w, f.h), `${deck}${tail}.png`);
 }
 /** 표지와 속지 5장을 한 묶음으로 보여 준다 */
@@ -375,6 +376,52 @@ on('text', () => copy(pageText(S.view), '문구를 복사했어요.'));
 on('colors', () => { const p = S.view.palette; return copy(`배경 ${p.bg}\n글자 ${p.ink}\n강조 ${p.accent}\n보조 ${p.soft}`, '색상 코드를 복사했어요.'); });
 on('png', () => savePng(S.view));
 
+// ── 규격 검사
+$('cType').append(...[...Object.keys(SPEC), '그 밖의 유형'].map((t) => h('option', { value: t, textContent: t })));
+let images = [];
+function drawImages() {
+  $('cImages').replaceChildren(...(images.length ? [`이미지 ${images.length}장을 읽었어요. `, 'BarcodeDetector' in window ? '' : '이 PC의 Chrome은 QR 자동 찾기를 지원하지 않아 눈으로 확인해야 해요. ', btn('비우기', () => { images = []; drawImages(); }, 'quiet')] : []));
+}
+on('cTab', async () => { $('cUrl').value = (await activeTab())?.url ?? ''; });
+$('cPick').onclick = () => $('cFiles').click();
+$('cFiles').onchange = (e) => {
+  const files = [...e.target.files]; e.target.value = '';
+  return run($('cPick'), async () => {
+    const detector = 'BarcodeDetector' in window ? new BarcodeDetector() : null, list = [];
+    for (const f of files) {
+      let bmp; try { bmp = await createImageBitmap(f); } catch { throw new Error(`${f.name}을 열 수 없어요.`); }
+      const code = detector ? (await detector.detect(bmp).catch(() => [])).length > 0 : false;
+      list.push({ name: f.name, w: bmp.width, h: bmp.height, code }); bmp.close();
+    }
+    images = list; if (list.length) $('cPages').value = list.length; drawImages();
+  });
+};
+on('cClean', () => { $('cName').value = cleanName($('cName').value); $('cKeys').value = cleanKeywords(splitKeywords($('cKeys').value)).join(', '); toast('금지어와 중복을 뺐어요. 말이 자연스러운지 봐 주세요.'); });
+const source = (id) => h('a', { href: SOURCES[id][1], target: '_blank', rel: 'noopener', textContent: `근거: ${SOURCES[id][0]}` });
+on('cRun', () => {
+  const num = (id) => Number($(id).value) || 0, print = $('cPrint').checked;
+  const res = inspect({ type: $('cType').value, w: num('cW'), h: num('cH'), pages: num('cPages') || 1, variants: num('cVar') || 1, url: $('cUrl').value.trim(), name: $('cName').value,
+    keywords: splitKeywords($('cKeys').value), text: $('cText').value, person: $('cPerson').checked, print, images });
+  const of = (l) => res.filter((x) => x.level === l), fix = of('fix'), look = of('look'), ok = of('ok'), eye = EYE.filter((x) => !x.print || print);
+  const group = (title, list, cls = '') => list.length > 0 && h('div', { className: 'card ' + cls }, h('h3', { textContent: `${title} ${list.length}개` }),
+    h('ul', { className: 'items' }, list.map((x) => h('li', {}, h('b', { textContent: x.title }), h('p', { textContent: x.how }), source(x.src)))));
+  const left = h('h3', {}), boxes = [];
+  const count = () => { const n = boxes.filter((b) => !b.checked).length; left.textContent = n ? `눈으로 확인할 것 ${n}개 남음` : '눈으로 확인할 것을 모두 마쳤어요'; };
+  const list = h('ul', { className: 'items' }, eye.map((x) => { const box = h('input', { type: 'checkbox', onchange: count }); boxes.push(box); return h('li', {}, h('label', {}, box, x.title), h('p', { textContent: '아니라면: ' + x.how }), source(x.src)); }));
+  count();
+  $('cResult').replaceChildren(...[h('h2', { textContent: fix.length ? `고칠 것이 ${fix.length}개 있어요` : '자동 검사에서 고칠 것은 없어요' }), group('고칠 것', fix, 'fixes'), group('확인할 것', look),
+    h('div', { className: 'card' }, left, h('p', { className: 'note', textContent: '에디터 안의 레이어 상태는 자동으로 읽을 수 없어요. 문서를 열고 하나씩 체크하세요.' }), list),
+    ok.length > 0 && h('p', { className: 'note', textContent: '통과: ' + ok.map((x) => x.title).join(' · ') }),
+    h('div', { className: 'row' }, btn('고칠 목록 복사', () => copy([...fix.map((x) => `[고칠 것] ${x.title}\n→ ${x.how}`), ...look.map((x) => `[확인] ${x.title}\n→ ${x.how}`), ...eye.filter((_, i) => !boxes[i].checked).map((x) => `[눈으로 확인] ${x.title}\n→ 아니라면: ${x.how}`)].join('\n\n'), '고칠 목록을 복사했어요.')))].filter(Boolean));
+  $('cResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+on('toCheck', () => {
+  const d = S.view, [w, hh] = SPEC[d.format].sizes[0], pages = d.page ? null : deckOf(d);
+  $('cType').value = d.format; $('cW').value = w; $('cH').value = hh; $('cVar').value = 1; $('cPages').value = d.content ? 6 : 1; $('cUrl').value = '';
+  $('cText').value = (pages ?? [d]).map(pageText).join('\n'); $('cKeys').value = $('tags').value; $('cName').value = (d.deck ?? d.title).replace(/\n/g, ' ');
+  images = []; drawImages(); $('cResult').replaceChildren(); $('viewer').close(); open('check'); toast('시안 내용을 옮겼어요. 이름과 키워드를 다듬고 검사하세요.');
+});
+
 // ── 시작
 const got = await store.get(['saved', 'assets', 'history', 'asked', 'mode', 'tab', 'kept']);
 S.saved = got.saved ?? []; S.assets = got.assets ?? []; S.history = got.history ?? []; S.asked = got.asked; S.kept = got.kept ?? {};
@@ -382,5 +429,5 @@ $('mode').checked = got.mode ?? true;
 const blobs = await store.get(S.assets.map((a) => 'asset:' + a.id));
 for (const a of S.assets) S.images[a.id] = blobs['asset:' + a.id];
 $('title').value = '제목을 입력하세요'; $('sub').value = '보조 문구를 입력하세요';
-changeType(); drawSaved(); drawTrend(); drawAssets(); drawHistory(); open(['trend', 'draft'].includes(got.tab) ? got.tab : 'collect');
+changeType(); drawSaved(); drawTrend(); drawAssets(); drawHistory(); open(['trend', 'draft', 'check'].includes(got.tab) ? got.tab : 'collect');
 document.body.dataset.ready = '1';

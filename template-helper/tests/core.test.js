@@ -6,6 +6,7 @@ import { EVENTS, TYPES } from '../lib/season-data.js';
 import { FORMATS, LAYOUTS, PALETTES, aiPrompt, contrast, layoutsFor, slotCount, drafts, parseAi, render, wrap } from '../lib/design.js';
 import { CHECKS, DEFAULT_RULES, TOPICS, TYPE_PAGE, analyze, compare, palettesFor, principle, recommend, topicOf } from '../lib/reference.js';
 import { PAGES, cleanContent, contentFor, deckOf, draw, familyOf, pageText } from '../lib/deck.js';
+import { EYE, SOURCES, checkSize, cleanKeywords, inspect, splitKeywords } from '../lib/guide.js';
 import { extraOrigins } from '../lib/assets.js';
 
 const page = (queries, query = {}) => `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ query, props: { pageProps: { dehydratedState: { queries } } } })}</script>`;
@@ -137,4 +138,21 @@ test('AI 속지 내용 검사', () => {
   const c = cleanContent({ toc: ['a', 3, 'b', 'c'], points: [{ heading: 'h' }, null, { heading: 'i', desc: 'd' }], left: 'x', right: { lines: ['r'] }, numbers: [{ value: '0%' }], closing: '끝' }, '교육');
   assert.deepEqual(c.toc, ['a', 'b', 'c']); assert.equal(c.points.length, 2); assert.deepEqual(c.right.lines, ['r']); assert.equal(c.left.lines.length, 3); assert.equal(c.numbers.length, 3); assert.equal(c.closing, '끝');
   assert.match(aiPrompt({ format: '발표자료', title: 'x', sub: '' }), /"pages"/); assert.doesNotMatch(aiPrompt({ format: 'SNS', title: 'x', sub: '' }), /"pages"/);
+});
+const base = { type: '발표자료', w: 1920, h: 1080, pages: 6, variants: 1, url: '', name: '파랑 모던 병원 운영 계획서', keywords: ['파랑', '병원'], text: '감사합니다', person: false, print: false, images: [] };
+const levels = (v, l) => inspect({ ...base, ...v }).filter((x) => x.level === l).map((x) => x.title).join('|');
+test('규격 검사: 바른 템플릿은 지적 없음', () => { assert.equal(levels({}, 'fix'), ''); assert.equal(levels({}, 'look'), ''); });
+test('규격 검사: 공식 규칙 위반', () => {
+  assert.match(levels({ w: 1080, h: 1080 }, 'fix'), /크기/); assert.match(levels({ w: 1280, h: 720 }, 'look'), /비율은 맞/);
+  assert.match(levels({ variants: 2 }, 'fix'), /변형/); assert.equal(levels({ pages: 1, variants: 3 }, 'fix'), ''); assert.match(levels({ pages: 1, variants: 4 }, 'fix'), /너무 많음/);
+  for (const n of ['빨강색의 귀여운 형태의 카드뉴스', '핑크색의 키치한 발레학원 모집 홍보 포스터', '파랑색과 핫핑크의 단순한 쇼핑몰 소셜 미디어 정사각형']) assert.match(levels({ name: n }, 'fix'), /유형 이름/);
+  for (const n of ['베이지와 카키색의 빈티지한 파머스마켓 홍보', '빨강색의 레트로한 오픈행사 광고']) assert.equal(levels({ name: n }, 'fix') + levels({ name: n }, 'look'), '');
+  assert.match(levels({ keywords: Array.from({ length: 26 }, (_, i) => 'k' + i) }, 'fix'), /26개/); assert.match(levels({ keywords: ['PPT', '병원'] }, 'fix'), /PPT/);
+  assert.match(levels({ url: 'https://www.miricanvas.com/v/153fqcr' }, 'fix'), /공유/); assert.match(levels({ url: 'https://www.miricanvas.com/v2/ko/design2/v/0a9c-1' }, 'fix'), /공유/); assert.equal(levels({ url: 'https://www.miricanvas.com/v2/ko/design2/0a9cac30' }, 'fix'), '');
+  assert.match(levels({ person: true }, 'fix'), /인물/); assert.equal(levels({ person: true, text: '*페이지 내 인물 사진은 샘플이미지 입니다.' }, 'fix'), ''); assert.equal(levels({ person: true, print: true }, 'fix'), '');
+  assert.match(levels({ images: [{ name: 'a.png', w: 1080, h: 1080 }] }, 'fix'), /a?비율/); assert.match(levels({ images: [{ name: 'a.png', w: 3840, h: 2160, code: true }] }, 'fix'), /QR/);
+  assert.match(levels({ text: 'www.test.com 010-1234-5678' }, 'look'), /링크.*번호/); assert.equal(levels({ text: '문의 010-0000-0000' }, 'look'), '');
+  assert.equal(checkSize('안내문', 210, 297), 'ok'); assert.equal(checkSize('카드뉴스', 1080, 1350), 'ok');
+  assert.deepEqual(cleanKeywords(splitKeywords('병원 템플릿, 병원, #겨울\n카드뉴스')), ['병원', '겨울']);
+  assert.ok(EYE.every((x) => SOURCES[x.src]) && inspect({ ...base, name: '', text: '', keywords: [], w: 0 }).every((x) => SOURCES[x.src]));
 });

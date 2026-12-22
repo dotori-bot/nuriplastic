@@ -55,8 +55,8 @@ export function cleanContent(raw, title) {
 export function deckOf(cover) {
   if (!cover.content) return [cover];
   const pool = cover.pool ?? [], pick = (i) => (pool.length ? pool[i % pool.length] : null);
-  const { format, layout, palette, bg, compact, content } = cover, deck = cover.title.replace(/\n/g, ' ');
-  const base = { format, layout, palette, compact, content, deck };
+  const { format, layout, palette, bg, compact, content, rank } = cover, deck = cover.title.replace(/\n/g, ' ');
+  const base = { format, layout, palette, compact, content, deck, rank };
   const [a, b, c] = content.toc;
   return [cover,
     { ...base, page: 'toc', no: 2, title: '목차', el: pick(1) }, { ...base, page: 'body', no: 3, title: a, el: pick(0) },

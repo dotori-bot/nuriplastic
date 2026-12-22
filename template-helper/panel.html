@@ -6,6 +6,7 @@
   <button role="tab" id="t-collect" aria-controls="collect">키워드 콜렉터</button>
   <button role="tab" id="t-trend" aria-controls="trend">스톡트렌드</button>
   <button role="tab" id="t-draft" aria-controls="draft">참고템플릿</button>
+  <button role="tab" id="t-check" aria-controls="check">규격 검사</button>
 </nav>
 <main>
 <section role="tabpanel" id="collect" aria-labelledby="t-collect">
@@ -61,8 +62,29 @@
   <div id="result"></div>
   <h2>생성 기록 <span id="histN"></span></h2><div id="history"></div>
 </section>
+<section role="tabpanel" id="check" aria-labelledby="t-check" hidden>
+  <h1>제출 전 규격 검사</h1>
+  <p class="help">미리캔버스 디자인허브 공식 가이드(2026.12.22 확인)와 비교해 고칠 곳을 알려 줍니다. 심사 통과를 보장하지는 않습니다.</p>
+  <h2><b>1</b> 템플릿 정보</h2>
+  <div class="grid2"><label>유형<select id="cType"></select></label><label>페이지 수<input id="cPages" type="number" min="1" value="1"></label>
+    <label>가로<input id="cW" type="number" min="1" placeholder="예: 1920"></label><label>세로<input id="cH" type="number" min="1" placeholder="예: 1080"></label></div>
+  <label>변형 디자인 수 (원본 포함)<input id="cVar" type="number" min="1" value="1"></label>
+  <label>제출할 주소 (선택)<input id="cUrl" type="url" placeholder="에디터 주소창의 주소"></label>
+  <div class="row"><button id="cTab">지금 탭 주소 넣기</button><button id="cPick">내려받은 이미지 검사</button><input type="file" id="cFiles" accept="image/png,image/jpeg,image/webp" multiple hidden></div>
+  <div id="cImages" class="note"></div>
+  <h2><b>2</b> 이름과 키워드</h2>
+  <label>템플릿 이름<input id="cName" maxlength="100" placeholder="색상 + 느낌 + 주제 + 용도"></label>
+  <label>키워드 (쉼표로 구분)<textarea id="cKeys" rows="3"></textarea></label>
+  <div class="row"><button id="cClean">금지어·중복 빼기</button></div>
+  <h2><b>3</b> 템플릿 문구</h2>
+  <label>템플릿에 쓴 글을 붙여넣으세요.<textarea id="cText" rows="4"></textarea></label>
+  <label class="switch"><input type="checkbox" id="cPerson"> 얼굴이 보이는 인물 사진·영상이 있음</label>
+  <label class="switch"><input type="checkbox" id="cPrint"> 인쇄용 템플릿</label>
+  <div class="row main"><button id="cRun" class="primary">검사하기</button></div>
+  <div id="cResult" aria-live="polite"></div>
+</section>
 </main>
-<dialog id="viewer" aria-label="시안 크게 보기"><img alt=""><div class="row"><button id="png" class="primary">이미지 저장</button><button id="text">문구 복사</button><button id="colors">색상 복사</button><button id="close" class="quiet">닫기</button></div></dialog>
+<dialog id="viewer" aria-label="시안 크게 보기"><img alt=""><div class="row"><button id="png" class="primary">이미지 저장</button><button id="text">문구 복사</button><button id="colors">색상 복사</button><button id="toCheck">규격 검사</button><button id="close" class="quiet">닫기</button></div></dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="panel.js"></script>
 </body></html>

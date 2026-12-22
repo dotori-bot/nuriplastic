@@ -5,6 +5,7 @@ import { chart, chartDay, isoDay, nextDate, timing } from '../lib/trend.js';
 import { EVENTS, TYPES } from '../lib/season-data.js';
 import { FORMATS, LAYOUTS, PALETTES, aiPrompt, contrast, layoutsFor, slotCount, drafts, parseAi, render, wrap } from '../lib/design.js';
 import { CHECKS, DEFAULT_RULES, TOPICS, TYPE_PAGE, analyze, compare, palettesFor, principle, recommend, topicOf } from '../lib/reference.js';
+import { PAGES, cleanContent, contentFor, deckOf, draw, familyOf, pageText } from '../lib/deck.js';
 import { extraOrigins } from '../lib/assets.js';
 
 const page = (queries, query = {}) => `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ query, props: { pageProps: { dehydratedState: { queries } } } })}</script>`;
@@ -116,4 +117,24 @@ test('유형별 배치 수와 글자 영역', () => {
   assert.ok(layoutsFor('SNS').includes(d.layout));
   for (const L of Object.values(LAYOUTS)) for (const [x, y, w, h] of [L.text, ...L.els]) assert.ok(x >= 0 && y >= 0 && x + w <= 1.001 && y + h <= 1.001, L.name);
   for (const k of Object.keys(LAYOUTS)) assert.ok(slotCount(k) >= 1);
+});
+test('발표자료 세트: 표지와 속지 5장', () => {
+  const families = new Set();
+  for (const layout of layoutsFor('발표자료')) for (const els of [[], ['e']]) for (const bgs of [[], ['b']]) {
+    const [c] = drafts({ format: '발표자료', title: '사업\n계획서', sub: 's', els, bgs, layouts: [layout], palettes: [PALETTES[5]] }, 1, 1);
+    c.content = contentFor(c.title, ['<b>&', '둘']);
+    const pages = deckOf(c); families.add(familyOf(layout));
+    assert.deepEqual(pages.slice(1).map((p) => p.page), Object.keys(PAGES));
+    assert.ok(pages.every((p) => p.palette === c.palette));
+    assert.equal(pages[2].title, c.content.toc[0]); assert.equal(pages[3].title, '둘');
+    for (const p of pages) { const s = draw(p, { e: 'data:e', b: 'data:b' }); assert.ok(!/<b>|NaN|undefined|null|Infinity/.test(s), layout + p.page); assert.ok(pageText(p)); }
+  }
+  assert.equal(families.size, 3);
+  assert.equal(deckOf({ title: '옛 기록' }).length, 1);
+});
+test('AI 속지 내용 검사', () => {
+  assert.deepEqual(cleanContent(undefined, '계획'), contentFor('계획'));
+  const c = cleanContent({ toc: ['a', 3, 'b', 'c'], points: [{ heading: 'h' }, null, { heading: 'i', desc: 'd' }], left: 'x', right: { lines: ['r'] }, numbers: [{ value: '0%' }], closing: '끝' }, '교육');
+  assert.deepEqual(c.toc, ['a', 'b', 'c']); assert.equal(c.points.length, 2); assert.deepEqual(c.right.lines, ['r']); assert.equal(c.left.lines.length, 3); assert.equal(c.numbers.length, 3); assert.equal(c.closing, '끝');
+  assert.match(aiPrompt({ format: '발표자료', title: 'x', sub: '' }), /"pages"/); assert.doesNotMatch(aiPrompt({ format: 'SNS', title: 'x', sub: '' }), /"pages"/);
 });

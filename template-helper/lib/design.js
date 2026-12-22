@@ -49,8 +49,8 @@ export const LAYOUTS = {
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '');
-const units = (s) => [...s].reduce((n, c) => n + (/[\u1100-\uffff]/.test(c) ? 0.96 : c === ' ' ? 0.3 : /[A-Z0-9%]/.test(c) ? 0.68 : 0.56), 0);
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '');
+export const units = (s) => [...s].reduce((n, c) => n + (/[\u1100-\uffff]/.test(c) ? 0.96 : c === ' ' ? 0.3 : /[A-Z0-9%]/.test(c) ? 0.68 : 0.56), 0);
 
 export function luminance(hex) {
   const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
@@ -60,7 +60,7 @@ export function contrast(a, b) {
   const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
   return (x + .05) / (y + .05);
 }
-const readable = (want, on, min = 4.5) =>
+export const readable = (want, on, min = 4.5) =>
   contrast(want, on) >= min ? want : contrast('#FFFFFF', on) > contrast('#1B1B1B', on) ? '#FFFFFF' : '#1B1B1B';
 
 export function wrap(text, size, width) {
@@ -219,11 +219,11 @@ export function drafts({ format, title, sub, emphasis = '', els = [], bgs = [], 
     const n = i * per + j;
     return { format, layout, rank: from + i + 1, palette: palettes[n % palettes.length], title, sub, emphasis, big: rules.level !== '제목이 조금 큼',
       body: LAYOUTS[layout].info ? FORMATS[format].info ?? FORMATS[format].body : rules.space === '넉넉함' ? FORMATS[format].body.slice(0, 2) : FORMATS[format].body, cta: FORMATS[format].cta,
-      bg: bgs.length ? bgs[n % bgs.length] : null, els: shuffle(els, r).slice(0, slotCount(layout)), compact: els.length > 0 };
+      bg: bgs.length ? bgs[n % bgs.length] : null, els: shuffle(els, r).slice(0, slotCount(layout)), compact: els.length > 0, pool: shuffle(els, r).slice(0, 6) };
   }));
 }
 
-export function aiPrompt({ format, title, sub, tags = [], assets = [], emphasis = '', topic = '', principle = '', layouts = [], n = 6 }) {
+export function aiPrompt({ format, title, sub, tags = [], assets = [], emphasis = '', topic = '', principle = '', layouts = [], toc = [], n = format === '발표자료' ? 3 : 6 }) {
   const f = FORMATS[format];
   const list = assets.map((a, i) => `${i + 1}번 [${a.kind === 'bg' ? '배경' : '요소'}] ${a.name.replace(/\s+/g, ' ')}`).join('\n') || '(없음)';
   return `당신은 한국 템플릿 판매 작가를 돕는 디자이너입니다. 아래 주제로 서로 뚜렷하게 다른 템플릿 시안 ${n}개를 기획해 주세요.
@@ -234,7 +234,8 @@ export function aiPrompt({ format, title, sub, tags = [], assets = [], emphasis 
 주제 분위기: ${topic || '자유'}
 가장 먼저 읽혀야 할 것: ${emphasis || '제목'}
 제작 원칙: ${principle || '(없음)'}
-참고 태그: ${tags.join(', ') || '(없음)'}
+${format === '발표자료' ? `목차: ${toc.join(', ') || '주제에 맞게 4개를 정해 주세요'}
+` : ''}참고 태그: ${tags.join(', ') || '(없음)'}
 
 사용할 수 있는 내 소재:
 ${list}
@@ -252,7 +253,11 @@ ${layoutsFor(format).map((k) => `- ${k}: ${LAYOUTS[k].name}, 요소 최대 ${LAY
 - 실제 상표, 캐릭터, 유명인 이름은 쓰지 않습니다.
 - 설명 없이 아래 형식의 JSON만 코드 블록으로 답합니다. background와 elements에는 위 소재 번호만 씁니다. 배경이 필요 없으면 null입니다.
 
-{"designs":[{"layout":"center","emphasis":"30%처럼 가장 크게 쓸 말, 없으면 빈칸","title":"제목","sub":"보조 문구","body":["내용"],"cta":"버튼 문구","colors":{"bg":"#FFF6EA","ink":"#3A1D1A","accent":"#C8372D","soft":"#F6D9C4"},"background":null,"elements":[1]}]}`;
+{"designs":[{"layout":"center","emphasis":"30%처럼 가장 크게 쓸 말, 없으면 빈칸","title":"제목","sub":"보조 문구","body":["내용"],"cta":"버튼 문구","colors":{"bg":"#FFF6EA","ink":"#3A1D1A","accent":"#C8372D","soft":"#F6D9C4"},"background":null,"elements":[1]${format === '발표자료' ? ',"pages":{"toc":["목차 1","목차 2","목차 3","목차 4"],"points":[{"heading":"소제목","desc":"한 줄 설명"}],"left":{"title":"현재","lines":["내용"]},"right":{"title":"개선 후","lines":["내용"]},"numbers":[{"value":"00%","label":"설명"}],"closing":"감사합니다"}' : ''}}]}${format === '발표자료' ? `
+
+발표자료는 표지마다 속지 5장(목차·본문·비교·숫자 강조·마무리)이 세트입니다. pages에 속지 문구를 쓰세요.
+- 목차 1~3번째가 차례로 본문(points)·비교(left, right)·숫자(numbers) 속지의 제목이 됩니다.
+- points 3개, lines 각 3개, numbers 3개로 하고, 실제 통계를 지어내지 말고 숫자는 0으로 두세요.` : ''}`;
 }
 
 export function parseAi(text, { format, assets = [] }) {
@@ -271,6 +276,7 @@ export function parseAi(text, { format, assets = [] }) {
     const c = d.colors ?? {}, def = PALETTES[i % PALETTES.length];
     const palette = ['bg', 'ink', 'accent', 'soft'].every((k) => HEX.test(c[k])) ? { name: 'AI 추천', bg: c.bg, ink: c.ink, accent: c.accent, soft: c.soft } : def;
     return { format, layout, palette, title: str(d.title, 60), emphasis: str(d.emphasis, 12), sub: str(d.sub, 80), body: (Array.isArray(d.body) ? d.body : []).slice(0, 4).map((x) => str(x, 80)).filter(Boolean),
-      cta: str(d.cta, 24), bg: idOf(d.background, 'bg'), els: (Array.isArray(d.elements) ? d.elements : []).map((n) => idOf(n, 'el')).filter(Boolean).slice(0, slotCount(layout)), compact: assets.some((x) => x.kind === 'el') };
+      cta: str(d.cta, 24), bg: idOf(d.background, 'bg'), els: (Array.isArray(d.elements) ? d.elements : []).map((n) => idOf(n, 'el')).filter(Boolean).slice(0, slotCount(layout)), compact: assets.some((x) => x.kind === 'el'),
+      pool: assets.filter((x) => x.kind === 'el').map((x) => x.id).slice(0, 6), pages: d.pages };
   });
 }

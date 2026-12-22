@@ -1,7 +1,8 @@
 import { pageKind, parseDetail, parseSearch, tagRanking, toCsv } from './lib/collect.js';
 import { TYPES } from './lib/season-data.js';
 import { chart, chartDay, isoDay } from './lib/trend.js';
-import { FORMATS, LAYOUTS, aiPrompt, drafts, parseAi, render } from './lib/design.js';
+import { PAGES, cleanContent, contentFor, deckOf, draw, pageText } from './lib/deck.js';
+import { FORMATS, LAYOUTS, aiPrompt, drafts, parseAi } from './lib/design.js';
 import { CHECKS, DEFAULT_RULES, MIN, TOPICS, TYPE_PAGE, analyze, compare, palettesFor, principle, recommend, scanCovers, shape, topicOf } from './lib/reference.js';
 import { allowed, download, extraOrigins, numberSheet, scanPage, svgToPng, toAsset } from './lib/assets.js';
 
@@ -156,7 +157,7 @@ const input = () => {
   const title = $('title').value.trim();
   if (!title) { $('title').focus(); throw new Error('제목을 입력해 주세요.'); }
   const format = $('format').value, els = chosenAssets().filter((a) => a.kind === 'el').length, emphasis = $('emphasis').value.trim();
-  return { title, sub: $('sub').value.trim(), format, emphasis, topic: $('topic').value, principle: $('principle').value.trim(), rules: S.rules,
+  return { title, sub: $('sub').value.trim(), format, emphasis, topic: $('topic').value, principle: $('principle').value.trim(), rules: S.rules, toc: $('toc').value.split(',').map((t) => t.trim()).filter(Boolean),
     tags: $('tags').value.split(',').map((t) => t.trim()).filter(Boolean), picks: recommend({ format, rules: S.rules, emphasis, topic: $('topic').value, elements: els }) };
 };
 
@@ -164,6 +165,7 @@ const input = () => {
 function changeType() {
   S.refs.clear(); $('coverList').replaceChildren();
   const f = $('format').value, kept = S.kept[f];
+  $('tocRow').hidden = f !== '발표자료';
   S.rules = { ...(kept?.rules ?? DEFAULT_RULES[f]) };
   drawRefs(); drawChecks();
   $('principle').value = kept?.principle ?? principle(f, S.rules);
@@ -293,17 +295,31 @@ on('allAssets', () => { S.assets.forEach((a) => S.picked.add(a.id)); drawAssets(
 on('noAssets', () => { S.picked.clear(); drawAssets(); });
 
 const urls = [];
+const nameOf = (d) => (d.page ? PAGES[d.page] : d.content ? '표지' : `${d.rank ? d.rank + '순위 ' : ''}${LAYOUTS[d.layout].name} · ${d.palette.name}`);
 function shots(designs) {
   return h('div', { className: 'shots' }, designs.map((d) => {
-    const url = URL.createObjectURL(new Blob([render(d, S.images)], { type: 'image/svg+xml' })); urls.push(url);
-    const name = `${d.rank ? d.rank + '순위 ' : ''}${LAYOUTS[d.layout].name} · ${d.palette.name}`;
+    const url = URL.createObjectURL(new Blob([draw(d, S.images)], { type: 'image/svg+xml' })), name = nameOf(d); urls.push(url);
     return h('button', { onclick: () => { S.view = d; const img = $('viewer').querySelector('img'); img.src = url; img.alt = `${d.title} 시안`; $('viewer').showModal(); }, aria: { label: name + ' 크게 보기' } }, h('img', { src: url, alt: '' }), h('span', { textContent: name }));
   }));
+}
+async function savePng(d) {
+  const f = FORMATS[d.format], deck = d.deck ?? d.title;
+  const tail = d.content ? `_${d.rank ?? ''}${String(d.no ?? 1).padStart(2, '0')}_${nameOf(d)}` : '_시안';
+  saveFile(await svgToPng(draw(d, S.images), f.w, f.h), `${deck}${tail}.png`);
+}
+/** 표지와 속지 5장을 한 묶음으로 보여 준다 */
+function sets(designs) {
+  return designs.map((d, i) => {
+    const pages = deckOf(d);
+    return h('div', { className: 'card' }, h('h3', { textContent: `${d.rank ? d.rank + '순위' : i + 1 + '번'} 세트: ${LAYOUTS[d.layout].name} · ${d.palette.name}` }), shots(pages),
+      h('div', { className: 'row' }, btn(`세트 ${pages.length}장 모두 저장`, async () => { for (const p of pages) { await savePng(p); await new Promise((ok) => setTimeout(ok, 250)); } toast(`${pages.length}장을 저장했어요.`); }),
+        btn('세트 문구 복사', () => copy(pages.map((p) => `■ ${nameOf(p)}\n${pageText(p)}`).join('\n\n'), '세트 문구를 복사했어요.'))));
+  });
 }
 function showBatch(b) {
   urls.splice(0).forEach((u) => URL.revokeObjectURL(u));
   S.shown = b;
-  $('result').replaceChildren(...[h('h2', { textContent: b.picks ? '추천 레이아웃' : '완성한 시안' }), h('p', { className: 'note', textContent: '눌러서 크게 보고 저장할 수 있어요. 배치만 참고하고 미리캔버스에서 내 그림과 문구로 완성하세요.' }), b.picks && h('ol', { className: 'picks card', start: (b.range?.start ?? 0) + 1 }, b.picks.map((x) => h('li', {}, h('b', { textContent: x.name }), ' — ' + x.why.join(', ')))), shots(b.designs),
+  $('result').replaceChildren(...[h('h2', { textContent: b.picks ? '추천 레이아웃' : '완성한 시안' }), h('p', { className: 'note', textContent: '눌러서 크게 보고 저장할 수 있어요. 배치만 참고하고 미리캔버스에서 내 그림과 문구로 완성하세요.' }), b.picks && h('ol', { className: 'picks card', start: (b.range?.start ?? 0) + 1 }, b.picks.map((x) => h('li', {}, h('b', { textContent: x.name }), ' — ' + x.why.join(', ')))), ...(b.designs[0].content ? sets(b.designs) : [shots(b.designs)]),
     b.range && h('div', { className: 'row main' }, btn(`다른 배치 보기 (전체 ${b.range.total}종 중 ${b.range.start + 1}~${b.range.start + b.picks.length}위)`, () => suggest(b.range.start + PAGE)))].filter(Boolean));
   $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -315,7 +331,7 @@ async function keep(designs, by, picks, range) {
 function drawHistory() {
   $('histN').textContent = S.history.length ? `최근 ${S.history.length}개` : '';
   $('history').replaceChildren(...(S.history.length ? S.history.map((b) => h('div', { className: 'card' }, h('h3', { textContent: b.designs[0].title.replace(/\n/g, ' ') }),
-    h('p', { className: 'meta', textContent: `${new Date(b.at).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })} · ${b.designs[0].format} ${b.designs.length}개 · ${b.by}` }),
+    h('p', { className: 'meta', textContent: `${new Date(b.at).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })} · ${b.designs[0].format} ${b.designs.length}${b.designs[0].content ? '세트' : '개'} · ${b.by}` }),
     h('div', { className: 'row' }, btn('다시 열기', () => showBatch(b)), btn('삭제', async () => { S.history = S.history.filter((x) => x !== b); await store.set({ history: S.history }); drawHistory(); if (S.shown === b) $('result').replaceChildren(); }, 'quiet'))))
     : [h('p', { className: 'empty', textContent: '만든 시안이 여기에 남아요.' })]));
 }
@@ -325,7 +341,9 @@ function suggest(start) {
   const v = input(), a = chosenAssets(), ids = (k) => a.filter((x) => x.kind === k).map((x) => x.id);
   if (start >= v.picks.length) start = 0;
   const picks = v.picks.slice(start, start + PAGE), palettes = palettesFor(v.topic, v.rules);
-  const designs = drafts({ ...v, layouts: picks.map((x) => x.id), palettes, els: ids('el'), bgs: ids('bg'), from: start }, crypto.getRandomValues(new Uint32Array(1))[0]);
+  const ppt = v.format === '발표자료';
+  const designs = drafts({ ...v, layouts: picks.map((x) => x.id), palettes, els: ids('el'), bgs: ids('bg'), from: start }, crypto.getRandomValues(new Uint32Array(1))[0], ppt ? 1 : 2);
+  if (ppt) for (const d of designs) d.content = contentFor(v.title, v.toc);
   return keep(designs, '규칙 추천', picks.map(({ name, why }) => ({ name, why })), { start, total: v.picks.length });
 }
 on('make', () => suggest(0));
@@ -347,14 +365,15 @@ on('sheet', async () => {
 on('useAi', async () => {
   const text = $('answer').value.trim();
   if (!text) throw new Error('AI 답변을 붙여넣어 주세요.');
-  await keep(parseAi(text, S.asked ?? { format: $('format').value, assets: [] }), 'AI 구독');
+  const designs = parseAi(text, S.asked ?? { format: $('format').value, assets: [] }).map(({ pages, ...d }) => (d.format === '발표자료' ? { ...d, content: cleanContent(pages, d.title) } : d));
+  await keep(designs, 'AI 구독');
   $('answer').value = '';
 });
 
 on('close', () => $('viewer').close());
-on('text', () => copy([S.view.emphasis, S.view.title, S.view.sub, ...S.view.body, S.view.cta].filter(Boolean).join('\n'), '문구를 복사했어요.'));
+on('text', () => copy(pageText(S.view), '문구를 복사했어요.'));
 on('colors', () => { const p = S.view.palette; return copy(`배경 ${p.bg}\n글자 ${p.ink}\n강조 ${p.accent}\n보조 ${p.soft}`, '색상 코드를 복사했어요.'); });
-on('png', async () => { const f = FORMATS[S.view.format]; saveFile(await svgToPng(render(S.view, S.images), f.w, f.h), `${S.view.title}_시안.png`); });
+on('png', () => savePng(S.view));
 
 // ── 시작
 const got = await store.get(['saved', 'assets', 'history', 'asked', 'mode', 'tab', 'kept']);

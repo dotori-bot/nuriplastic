@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "누리 템플릿 도우미",
+  "version": "1.0.0",
+  "description": "미리캔버스 템플릿 작가용: 키워드 콜렉터 · 스톡트렌드 · 참고템플릿",
+  "minimum_chrome_version": "116",
+  "permissions": ["sidePanel", "scripting", "storage", "unlimitedStorage"],
+  "host_permissions": ["https://*.miricanvas.com/*"],
+  "optional_host_permissions": ["https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "누리 템플릿 도우미 열기" },
+  "side_panel": { "default_path": "panel.html" },
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }
+}

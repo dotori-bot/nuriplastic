@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>누리 템플릿 도우미</title><link rel="stylesheet" href="panel.css"></head>
+<body>
+<nav role="tablist" aria-label="기능">
+  <button role="tab" id="t-collect" aria-controls="collect">키워드 콜렉터</button>
+  <button role="tab" id="t-trend" aria-controls="trend">스톡트렌드</button>
+  <button role="tab" id="t-draft" aria-controls="draft">참고템플릿</button>
+</nav>
+<main>
+<section role="tabpanel" id="collect" aria-labelledby="t-collect">
+  <h1>템플릿 태그 모으기</h1>
+  <p class="help">미리캔버스 <a href="https://www.miricanvas.com/ko/templates" target="_blank" rel="noopener">템플릿 페이지</a>에서 수집 모드를 켜고 템플릿을 누르세요.</p>
+  <div class="row"><label class="switch"><input type="checkbox" id="mode"> 수집 모드</label><button id="grab">지금 페이지 읽기</button></div>
+  <div id="found" aria-live="polite"></div>
+  <h2>저장한 목록 <span id="savedN"></span></h2>
+  <div class="row" id="savedTools"><button id="csv">엑셀용 파일 저장</button><button id="clear" class="quiet">전체 삭제</button></div>
+  <div id="ranking"></div><div id="saved"></div>
+</section>
+<section role="tabpanel" id="trend" aria-labelledby="t-trend" hidden>
+  <h1>오늘의 템플릿 키워드 TOP 20</h1>
+  <p class="help"><span id="asof"></span> 기준, 매일 오전 9시 갱신. 행사 30~50일 전을 제작 적기로 계산한 순위이며 실제 판매량이나 검색량이 아닙니다.</p>
+  <div class="chips" id="types" role="group" aria-label="종류"></div>
+  <ol id="chart"></ol>
+</section>
+<section role="tabpanel" id="draft" aria-labelledby="t-draft" hidden>
+  <h1>참고 시안 만들기</h1>
+  <div class="grid2"><label>종류<select id="format"></select></label><label>보조 문구<input id="sub" maxlength="80"></label></div>
+  <label>제목<textarea id="title" rows="2" maxlength="60"></textarea></label>
+  <label>참고 태그<input id="tags" placeholder="쉼표로 구분"></label>
+  <h2>내 소재 <span id="assetN"></span></h2>
+  <p class="help">미리캔버스에 로그인해 내 요소나 배경이 보이는 화면을 연 뒤 불러오세요. 시안에 쓸 소재를 눌러 고릅니다.</p>
+  <div class="row"><button id="scan">화면에서 불러오기</button><button id="file">PC 파일 추가</button><input type="file" id="files" accept="image/png,image/jpeg,image/webp,image/svg+xml" multiple hidden></div>
+  <div id="scanned"></div>
+  <div class="row" id="assetTools"><button id="allAssets" class="quiet">전체 선택</button><button id="noAssets" class="quiet">선택 해제</button></div>
+  <div id="assets" class="tiles"></div>
+  <div class="row main"><button id="make" class="primary">시안 6개 만들기</button></div>
+  <details id="ai"><summary>내 AI 구독으로 만들기 (API 키 없음)</summary>
+    <ol class="steps">
+      <li><span>요청문을 복사하고 AI를 여세요.</span><div class="row"><button data-ai="https://chatgpt.com/">ChatGPT</button><button data-ai="https://claude.ai/new">Claude</button><button id="copyAi" class="quiet">복사만</button></div></li>
+      <li><span>소재를 골랐다면 번호표 이미지를 저장해 함께 첨부하세요.</span><div class="row"><button id="sheet">번호표 저장</button></div></li>
+      <li><label>AI 답변을 붙여넣으세요.<textarea id="answer" rows="4"></textarea></label><div class="row"><button id="useAi" class="primary">답변으로 시안 만들기</button></div></li>
+    </ol></details>
+  <div id="result"></div>
+  <h2>생성 기록 <span id="histN"></span></h2><div id="history"></div>
+</section>
+</main>
+<dialog id="viewer" aria-label="시안 크게 보기"><img alt=""><div class="row"><button id="png" class="primary">이미지 저장</button><button id="text">문구 복사</button><button id="colors">색상 복사</button><button id="close" class="quiet">닫기</button></div></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="panel.js"></script>
+</body></html>

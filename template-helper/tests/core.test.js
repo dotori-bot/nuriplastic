@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pageKind, parseDetail, parseSearch, tagRanking, toCsv } from '../lib/collect.js';
-import { chart, chartDay, isoDay, nextDate, timing } from '../lib/trend.js';
-import { EVENTS, TYPES } from '../lib/season-data.js';
+import { EVENTS, chart, chartDay, deadlineText, isoDay, nextDate, timing } from '../lib/trend.js';
+import { TYPES } from '../lib/season-data.js';
 import { FORMATS, LAYOUTS, PALETTES, aiPrompt, contrast, layoutsFor, slotCount, drafts, parseAi, render, wrap } from '../lib/design.js';
 import { CHECKS, DEFAULT_RULES, TOPICS, TYPE_PAGE, analyze, compare, palettesFor, principle, recommend, topicOf } from '../lib/reference.js';
 import { PAGES, cleanContent, contentFor, deckOf, draw, familyOf, pageText } from '../lib/deck.js';
@@ -45,11 +45,11 @@ test('오전 9시(한국)에 기준일이 바뀐다', () => {
   assert.equal(isoDay(chartDay(Date.parse('2026-12-22T09:00:00+09:00'))), '2026-12-22');
 });
 test('순위표: 1년 내내 정상 계산', () => {
-  assert.equal(timing(40).score, 100);
+  assert.equal(timing(44).score, 100);
   for (let i = 0; i < 366; i += 7) {
     const c = chart(D('2026-12-22') + i);
     assert.deepEqual(c.map((x) => x.rank), c.map((_, j) => j + 1));
-    assert.ok(c.every((x) => Number.isFinite(x.score) && x.history.length === 30));
+    assert.ok(c.every((x) => x.elements.length >= 4 && x.due && Number.isFinite(x.score) && x.history.length === 30));
     for (const t of TYPES) assert.ok(c.some((x) => x.type === t));
   }
   const keys = EVENTS.flatMap((e) => e[3].map((x) => x[0]));
@@ -155,4 +155,12 @@ test('규격 검사: 공식 규칙 위반', () => {
   assert.equal(checkSize('안내문', 210, 297), 'ok'); assert.equal(checkSize('카드뉴스', 1080, 1350), 'ok');
   assert.deepEqual(cleanKeywords(splitKeywords('병원 템플릿, 병원, #겨울\n카드뉴스')), ['병원', '겨울']);
   assert.ok(EYE.every((x) => SOURCES[x.src]) && inspect({ ...base, name: '', text: '', keywords: [], w: 0 }).every((x) => SOURCES[x.src]));
+});
+test('절기·복날 날짜와 올릴 마감', () => {
+  const at = (rule, from) => isoDay(nextDate(rule, D(from)));
+  assert.equal(at(['term', 315], '2026-12-22'), '2027-02-04'); assert.equal(at(['term', 0], '2027-01-01'), '2027-03-21'); assert.equal(at(['term', 270], '2026-12-22'), '2026-12-22');
+  assert.equal(at(['bok'], '2025-01-01'), '2025-07-20'); assert.equal(at(['bok'], '2026-01-01'), '2026-07-15'); assert.equal(at(['lunar', 1, 15], '2026-12-22'), '2027-02-21');
+  assert.match(deadlineText(47, D('2027-02-07')), /12월 25일까지 올리세요 \(3일 남음/); assert.match(deadlineText(44, D('2027-02-07')), /오늘 마감/);
+  assert.match(deadlineText(35, D('2027-02-07')), /1월 8일까지/); assert.match(deadlineText(3, D('2026-12-25')), /내년용/);
+  const banned = chart(D('2026-12-22')).flatMap((x) => x.tags).filter((t) => cleanKeywords([t])[0] !== t); assert.deepEqual(banned, []);
 });

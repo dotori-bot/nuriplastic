@@ -15,7 +15,7 @@ const h = (tag, props = {}, ...kids) => {
   return el;
 };
 const store = chrome.storage.local;
-const S = { saved: [], assets: [], history: [], picked: new Set(), images: {}, refs: new Map(), rules: {}, kept: {}, type: '전체', shown: null, view: null };
+const S = { byDue: false, saved: [], assets: [], history: [], picked: new Set(), images: {}, refs: new Map(), rules: {}, kept: {}, type: '전체', shown: null, view: null };
 
 let timer;
 function toast(msg) {
@@ -131,15 +131,22 @@ let drawnDay;
 function drawTrend() {
   const today = drawnDay = chartDay();
   $('asof').textContent = isoDay(today);
-  $('types').replaceChildren(...['전체', ...TYPES].map((t) => h('button', { textContent: t, aria: { pressed: S.type === t }, onclick: () => { S.type = t; drawTrend(); } })));
-  const rows = chart(today).filter((x) => S.type === '전체' || x.type === S.type).slice(0, 20);
+  const chip = (textContent, pressed, onclick) => h('button', { textContent, aria: { pressed }, onclick: () => { onclick(); drawTrend(); } });
+  $('types').replaceChildren(...['전체', '절기·세시', ...TYPES].map((t) => chip(t, S.type === t, () => { S.type = t; })));
+  $('order').replaceChildren(chip('추천 순', !S.byDue, () => { S.byDue = false; }), chip('마감 빠른 순', S.byDue, () => { S.byDue = true; }));
+  let rows = chart(today).filter((x) => S.type === '전체' || (S.type === '절기·세시' ? x.term : x.type === S.type));
+  // 마감 순에서는 이미 늦은 것과 마감이 없는 것을 뺀다
+  if (S.byDue) rows = rows.filter((x) => x.left !== null && x.tone !== 'late').sort((p, q) => p.deadline - q.deadline || p.rank - q.rank);
+  rows = rows.slice(0, 20);
   $('chart').replaceChildren(...rows.map((x) => h('li', { className: 'card' },
     h('div', { className: 'rank' }, String(x.rank), h('small', { textContent: x.isNew ? 'NEW' : x.delta > 0 ? `▲${x.delta}` : x.delta < 0 ? `▼${-x.delta}` : '변동 없음' })),
     h('div', {}, h('h3', { textContent: x.keyword }),
       h('p', { className: 'meta' }, h('span', { className: 'badge ' + x.tone, textContent: x.label }), ` ${x.grade}등급 · ${x.type} · ${x.left === null ? '1년 내내' : `${x.event} D-${x.left} (${x.date})`}${x.streak ? ` · ${x.streak >= 30 ? '30일 이상' : x.streak + '일'} 연속` : ''}`),
-      h('div', { textContent: x.tip }), h('p', { className: 'meta', textContent: x.tags.map((t) => '#' + t).join(' ') }), spark(x.history),
+      h('p', { className: 'due ' + x.tone }, h('b', { textContent: '올릴 마감 ' }), x.due),
+      h('div', { textContent: x.tip }), h('p', { className: 'els' }, h('b', { textContent: '함께 만들 요소 ' }), x.elements.join(', ')), h('p', { className: 'meta', textContent: x.tags.map((t) => '#' + t).join(' ') }), spark(x.history),
       h('div', { className: 'row' }, btn('시안 만들기', () => startDraft({ title: x.title, sub: x.sub, format: x.type, tags: x.tags }), 'primary'),
         btn('태그 복사', () => copy(x.tags.join(', '), '태그를 복사했어요.')),
+        btn('요소 복사', () => copy(x.elements.join(', '), '요소 목록을 복사했어요.')),
         btn('미리캔버스 검색', () => chrome.tabs.create({ url: 'https://www.miricanvas.com/ko/template/all-types/' + encodeURIComponent(x.event === '상시 수요' ? x.keyword : x.tags[0]) })))))));
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && drawnDay !== chartDay()) drawTrend(); });

@@ -5,29 +5,35 @@ export const FORMATS = {
   포스터: { w: 1240, h: 1754, body: ['일시  0월 0일 (요일)', '장소  장소를 입력하세요', '문의  000-0000-0000'], cta: '지금 참여하기' },
   안내문: { w: 1240, h: 1754, body: ['기간  0월 0일 ~ 0월 0일', '대상  대상을 입력하세요', '문의  000-0000-0000'], cta: '' },
   발표자료: { w: 1920, h: 1080, body: ['작성일  0000.00.00', '작성자  이름을 입력하세요'], cta: '' },
-  SNS: { w: 1080, h: 1350, body: [], cta: '' },
+  SNS: { w: 1080, h: 1080, body: [], cta: '' },
 };
 
 export const PALETTES = [
-  { name: '크림 레드', bg: '#FFF6EA', ink: '#3A1D1A', accent: '#C8372D', soft: '#F6D9C4' },
-  { name: '숲 초록', bg: '#EFF5EC', ink: '#17352A', accent: '#2C7A55', soft: '#CFE3CF' },
-  { name: '하늘 파랑', bg: '#EDF5FD', ink: '#142B4A', accent: '#2667C9', soft: '#CBE0F7' },
-  { name: '벚꽃 분홍', bg: '#FFF1F3', ink: '#4A1E2C', accent: '#C9476B', soft: '#FAD3DC' },
-  { name: '햇살 노랑', bg: '#FFF9E0', ink: '#3B2F0B', accent: '#A86A00', soft: '#FFE796' },
-  { name: '밤 남색', bg: '#16213E', ink: '#FFF8E7', accent: '#F2C14E', soft: '#2A3A66' },
-  { name: '차분한 회색', bg: '#F4F4F2', ink: '#222426', accent: '#50606E', soft: '#DADEDF' },
+  { name: '크림 레드', bg: '#FFF6EA', ink: '#3A1D1A', accent: '#C8372D', soft: '#F6D9C4', topics: ['할인', '시즌'] },
+  { name: '숲 초록', bg: '#EFF5EC', ink: '#17352A', accent: '#2C7A55', soft: '#CFE3CF', topics: ['시즌', '정보'] },
+  { name: '하늘 파랑', bg: '#EDF5FD', ink: '#142B4A', accent: '#2667C9', soft: '#CBE0F7', topics: ['공지', '정보'] },
+  { name: '벚꽃 분홍', bg: '#FFF1F3', ink: '#4A1E2C', accent: '#C9476B', soft: '#FAD3DC', topics: ['시즌'] },
+  { name: '햇살 노랑', bg: '#FFF9E0', ink: '#3B2F0B', accent: '#A86A00', soft: '#FFE796', topics: ['할인'] },
+  { name: '밤 남색', bg: '#16213E', ink: '#FFF8E7', accent: '#F2C14E', soft: '#2A3A66', topics: ['공지', '정보'] },
+  { name: '차분한 회색', bg: '#F4F4F2', ink: '#222426', accent: '#50606E', soft: '#DADEDF', topics: ['공지', '정보'] },
+  { name: '와인 레드', bg: '#5A1622', ink: '#FFF3E6', accent: '#FFC857', soft: '#74273A', topics: ['할인', '시즌'] },
+  { name: '깊은 숲', bg: '#12352B', ink: '#F3FAF1', accent: '#F4D58D', soft: '#1F4A3D', topics: ['시즌', '정보'] },
 ];
 
 // 위치는 모두 화면 대비 비율. text: [x, y, 너비, 높이], els: [x, y, 너비, 높이, 회전]
 export const LAYOUTS = {
-  center: { name: '가운데 제목', text: [.14, .27, .72, .46], align: 'middle', els: [[.04, .03, .27, .22, -8], [.69, .03, .27, .22, 8], [.04, .75, .27, .22, 6], [.69, .75, .27, .22, -6]] },
-  hero: { name: '큰 소재 아래', text: [.1, .06, .8, .42], align: 'middle', els: [[.2, .5, .6, .45, 0], [.03, .74, .18, .2, -8], [.79, .74, .18, .2, 8]] },
-  split: { name: '반반 나눔', text: [.07, .14, .44, .72], align: 'start', half: 'right', els: [[.59, .2, .37, .42, 0], [.63, .66, .29, .26, 6]],
+  center: { name: '가운데 제목', traits: { align: '중앙', style: '그림·사진 함께', space: '보통' }, text: [.14, .27, .72, .46], align: 'middle', els: [[.04, .03, .27, .22, -8], [.69, .03, .27, .22, 8], [.04, .75, .27, .22, 6], [.69, .75, .27, .22, -6]] },
+  hero: { name: '큰 소재 아래', traits: { align: '중앙', style: '그림·사진 함께', space: '보통' }, best: ['포스터'], text: [.1, .06, .8, .42], align: 'middle', els: [[.2, .5, .6, .45, 0], [.03, .74, .18, .2, -8], [.79, .74, .18, .2, 8]] },
+  split: { name: '반반 나눔', traits: { align: '좌측', style: '그림·사진 함께', space: '보통' }, best: ['발표자료'], text: [.07, .14, .44, .72], align: 'start', half: 'right', els: [[.59, .2, .37, .42, 0], [.63, .66, .29, .26, 6]],
     tall: { text: [.08, .53, .84, .42], half: 'top', els: [[.22, .05, .56, .4, 0], [.03, .28, .2, .18, -6]] } },
-  card: { name: '카드 겹침', text: [.18, .25, .64, .5], align: 'middle', card: [.1, .17, .8, .66], els: [[.02, .04, .26, .22, -8], [.72, .74, .26, .22, 8], [.74, .06, .2, .16, 10]] },
-  band: { name: '아래 색띠', text: [.08, .59, .84, .36], align: 'middle', band: [0, .55, 1, .45], els: [[.27, .06, .46, .46, 0], [.05, .2, .19, .3, -6], [.76, .2, .19, .3, 6]] },
-  frame: { name: '테두리 안', text: [.17, .3, .66, .4], align: 'middle', frame: true, els: [[.36, .08, .28, .19, 0], [.36, .73, .28, .19, 0]] },
-  list: { name: '왼쪽 정렬', text: [.09, .1, .68, .52], align: 'start', bar: true, els: [[.52, .6, .44, .36, 0], [.78, .06, .18, .18, 8]] },
+  card: { name: '카드 겹침', traits: { align: '중앙', style: '그림·사진 함께', space: '촘촘함' }, best: ['카드뉴스'], text: [.18, .25, .64, .5], align: 'middle', card: [.1, .17, .8, .66], els: [[.02, .04, .26, .22, -8], [.72, .74, .26, .22, 8], [.74, .06, .2, .16, 10]] },
+  band: { name: '아래 색띠', traits: { align: '중앙', style: '그림·사진 함께', space: '촘촘함' }, best: ['포스터'], text: [.08, .59, .84, .36], align: 'middle', band: [0, .55, 1, .45], els: [[.27, .06, .46, .46, 0], [.05, .2, .19, .3, -6], [.76, .2, .19, .3, 6]] },
+  frame: { name: '테두리 안', traits: { align: '중앙', style: '글자 위주', space: '넉넉함' }, best: ['안내문'], text: [.17, .3, .66, .4], align: 'middle', frame: true, els: [[.36, .08, .28, .19, 0], [.36, .73, .28, .19, 0]] },
+  list: { name: '왼쪽 정렬', traits: { align: '좌측', style: '글자 위주', space: '넉넉함' }, best: ['안내문'], text: [.09, .1, .68, .52], align: 'start', bar: true, els: [[.52, .6, .44, .36, 0], [.78, .06, .18, .18, 8]] },
+  cover: { name: '중앙 표지', traits: { align: '중앙', style: '글자 위주', space: '넉넉함' }, best: ['발표자료'], text: [.14, .24, .72, .46], align: 'middle', subFirst: true, foot: 'end', els: [[.03, .04, .15, .2, 0], [.82, .04, .15, .2, 0]] },
+  coverLeft: { name: '왼쪽 표지', traits: { align: '좌측', style: '글자 위주', space: '넉넉함' }, best: ['발표자료'], text: [.07, .2, .56, .5], align: 'start', subFirst: true, foot: 'start', els: [[.66, .24, .29, .5, 0]] },
+  focus: { name: '핵심 숫자 강조', traits: { align: '중앙', style: '그림·사진 함께', space: '넉넉함' }, best: ['SNS', '카드뉴스'], text: [.1, .3, .8, .62], align: 'middle', els: [[.38, .07, .24, .2, 0]] },
+  diagonal: { name: '대각선 흐름', traits: { align: '비대칭', style: '그림·사진 함께', space: '보통' }, text: [.07, .5, .58, .43], align: 'start', els: [[.42, .05, .53, .43, 0], [.71, .68, .24, .24, 8]] },
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -66,9 +72,14 @@ export function wrap(text, size, width) {
 
 function textBlock(d, [x, y, w, h], align, ink, accent, W, H) {
   const base = Math.min(W, H);
+  const scale = (d.big === false ? .8 : 1) * (W > H * 1.15 ? 1.25 : 1);
+  const title = ['title', d.title, (d.emphasis ? .066 : .108) * scale, 800, ink, 1.18, d.emphasis ? .012 : d.subFirst ? .02 : 0];
+  const sub = ['sub', d.sub, .038, 500, ink, 1.45, .028];
   const parts = [
-    ['title', d.title, .108, 800, ink, 1.18, 0],
-    ['sub', d.sub, .038, 500, ink, 1.45, .028],
+    ...(d.subFirst ? [sub] : []),
+    ['emphasis', d.emphasis, .2 * scale, 900, d.point, 1.12, .01],
+    title,
+    ...(d.subFirst ? [] : [sub]),
     ...d.body.map((b, i) => ['body', b, .031, 400, ink, 1.5, i ? .008 : .034]),
   ].filter((p) => p[1]);
   let k = 1, rows, total;
@@ -122,7 +133,12 @@ export function render(d, images = {}) {
     }
   });
   const ink = readable(p.ink, on);
-  s += textBlock(d, tb, L.align, ink, L.band ? p.bg : p.accent, W, H);
+  const accent = L.band ? p.bg : p.accent;
+  s += textBlock({ ...d, subFirst: L.subFirst, point: readable(accent, on, 3), body: L.foot ? [] : d.body }, tb, L.align, ink, accent, W, H);
+  if (L.foot) {
+    const px = Math.min(W, H) * .026, x = L.foot === 'end' ? W * .94 : W * .07;
+    d.body.forEach((b, i) => { s += `<text x="${x.toFixed(1)}" y="${(H * .94 - (d.body.length - 1 - i) * px * 1.5).toFixed(1)}" font-size="${px.toFixed(1)}" fill="${ink}" text-anchor="${L.foot}">${esc(b)}</text>`; });
+  }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Pretendard,'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif">${s}</svg>`;
 }
 
@@ -131,17 +147,18 @@ function rng(seed) {
 }
 const shuffle = (a, r) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-/** 규칙으로 시안 n개 만들기 */
-export function drafts({ format, title, sub, els = [], bgs = [] }, seed, n = 6) {
-  const r = rng(seed), layouts = shuffle(Object.keys(LAYOUTS), r), pals = shuffle(PALETTES, r);
-  return Array.from({ length: n }, (_, i) => {
-    const layout = layouts[i % layouts.length], pick = shuffle(els, r).slice(0, slotCount(layout));
-    return { format, layout, palette: pals[i % pals.length], title, sub, body: FORMATS[format].body, cta: FORMATS[format].cta,
-      bg: bgs.length ? bgs[i % bgs.length] : null, els: pick, compact: els.length > 0 };
-  });
+/** 추천 배치마다 색이 다른 시안을 만든다 */
+export function drafts({ format, title, sub, emphasis = '', els = [], bgs = [], layouts, palettes, rules = {} }, seed, per = 2) {
+  const r = rng(seed);
+  return layouts.flatMap((layout, i) => Array.from({ length: per }, (_, j) => {
+    const n = i * per + j;
+    return { format, layout, rank: i + 1, palette: palettes[n % palettes.length], title, sub, emphasis, big: rules.level !== '제목이 조금 큼',
+      body: rules.space === '넉넉함' ? FORMATS[format].body.slice(0, 2) : FORMATS[format].body, cta: FORMATS[format].cta,
+      bg: bgs.length ? bgs[n % bgs.length] : null, els: shuffle(els, r).slice(0, slotCount(layout)), compact: els.length > 0 };
+  }));
 }
 
-export function aiPrompt({ format, title, sub, tags = [], assets = [], n = 6 }) {
+export function aiPrompt({ format, title, sub, tags = [], assets = [], emphasis = '', topic = '', principle = '', layouts = [], n = 6 }) {
   const f = FORMATS[format];
   const list = assets.map((a, i) => `${i + 1}번 [${a.kind === 'bg' ? '배경' : '요소'}] ${a.name.replace(/\s+/g, ' ')}`).join('\n') || '(없음)';
   return `당신은 한국 템플릿 판매 작가를 돕는 디자이너입니다. 아래 주제로 서로 뚜렷하게 다른 템플릿 시안 ${n}개를 기획해 주세요.
@@ -149,23 +166,28 @@ export function aiPrompt({ format, title, sub, tags = [], assets = [], n = 6 }) 
 주제: ${title.replace(/\n/g, ' ')}
 보조 문구: ${sub}
 종류와 크기: ${format} (${f.w}x${f.h})
+주제 분위기: ${topic || '자유'}
+가장 먼저 읽혀야 할 것: ${emphasis || '제목'}
+제작 원칙: ${principle || '(없음)'}
 참고 태그: ${tags.join(', ') || '(없음)'}
 
 사용할 수 있는 내 소재:
 ${list}
 (번호표 이미지를 첨부했다면 그림을 보고 어울리는 조합을 고르세요.)
 
-고를 수 있는 배치:
+고를 수 있는 배치 (추천: ${layouts.join(', ') || '없음'}. 추천 배치를 우선 쓰세요):
 ${Object.entries(LAYOUTS).map(([k, v]) => `- ${k}: ${v.name}, 요소 최대 ${v.els.length}개`).join('\n')}
 
 규칙:
+- 제작 원칙을 지키되 기존 템플릿의 배치·색·그림을 흉내 내지 말고 새로 만듭니다.
+- 가장 먼저 읽혀야 할 것이 한눈에 들어오고, 시선이 위에서 아래로 흐르게 합니다.
 - 구매자가 내용만 바꿔 쓸 수 있도록 문구는 자연스러운 예시로 씁니다. 날짜와 전화번호는 0으로 둡니다.
 - 제목은 16자 이내, 줄바꿈은 \\n, body는 0~4줄입니다.
 - 글자색(ink)과 바탕색(bg)은 밝기 차이가 뚜렷해야 합니다. 색은 #RRGGBB 형식입니다.
 - 실제 상표, 캐릭터, 유명인 이름은 쓰지 않습니다.
 - 설명 없이 아래 형식의 JSON만 코드 블록으로 답합니다. background와 elements에는 위 소재 번호만 씁니다. 배경이 필요 없으면 null입니다.
 
-{"designs":[{"layout":"center","title":"제목","sub":"보조 문구","body":["내용"],"cta":"버튼 문구","colors":{"bg":"#FFF6EA","ink":"#3A1D1A","accent":"#C8372D","soft":"#F6D9C4"},"background":null,"elements":[1]}]}`;
+{"designs":[{"layout":"center","emphasis":"30%처럼 가장 크게 쓸 말, 없으면 빈칸","title":"제목","sub":"보조 문구","body":["내용"],"cta":"버튼 문구","colors":{"bg":"#FFF6EA","ink":"#3A1D1A","accent":"#C8372D","soft":"#F6D9C4"},"background":null,"elements":[1]}]}`;
 }
 
 export function parseAi(text, { format, assets = [] }) {
@@ -179,10 +201,10 @@ export function parseAi(text, { format, assets = [] }) {
   const list = (Array.isArray(data.designs) ? data.designs : [data]).filter((d) => d && str(d.title, 60)).slice(0, 12);
   if (!list.length) throw new Error('답변에 시안이 없어요. 요청문을 다시 복사해 물어봐 주세요.');
   return list.map((d, i) => {
-    const layout = Object.hasOwn(LAYOUTS, d.layout) ? d.layout : Object.keys(LAYOUTS)[i % 7];
+    const layout = Object.hasOwn(LAYOUTS, d.layout) ? d.layout : Object.keys(LAYOUTS)[i % Object.keys(LAYOUTS).length];
     const c = d.colors ?? {}, def = PALETTES[i % PALETTES.length];
     const palette = ['bg', 'ink', 'accent', 'soft'].every((k) => HEX.test(c[k])) ? { name: 'AI 추천', bg: c.bg, ink: c.ink, accent: c.accent, soft: c.soft } : def;
-    return { format, layout, palette, title: str(d.title, 60), sub: str(d.sub, 80), body: (Array.isArray(d.body) ? d.body : []).slice(0, 4).map((x) => str(x, 80)).filter(Boolean),
+    return { format, layout, palette, title: str(d.title, 60), emphasis: str(d.emphasis, 12), sub: str(d.sub, 80), body: (Array.isArray(d.body) ? d.body : []).slice(0, 4).map((x) => str(x, 80)).filter(Boolean),
       cta: str(d.cta, 24), bg: idOf(d.background, 'bg'), els: (Array.isArray(d.elements) ? d.elements : []).map((n) => idOf(n, 'el')).filter(Boolean).slice(0, slotCount(layout)), compact: assets.some((x) => x.kind === 'el') };
   });
 }

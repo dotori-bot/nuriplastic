@@ -2,6 +2,7 @@ import { pageKind, parseDetail, parseSearch, tagRanking, toCsv } from './lib/col
 import { TYPES } from './lib/season-data.js';
 import { chart, chartDay, isoDay } from './lib/trend.js';
 import { FORMATS, LAYOUTS, aiPrompt, drafts, parseAi, render } from './lib/design.js';
+import { CHECKS, DEFAULT_RULES, MIN, TOPICS, TYPE_PAGE, analyze, compare, palettesFor, principle, recommend, scanCovers, shape, topicOf } from './lib/reference.js';
 import { allowed, download, extraOrigins, numberSheet, scanPage, svgToPng, toAsset } from './lib/assets.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,7 +13,7 @@ const h = (tag, props = {}, ...kids) => {
   return el;
 };
 const store = chrome.storage.local;
-const S = { saved: [], assets: [], history: [], picked: new Set(), images: {}, type: '전체', shown: null, view: null };
+const S = { saved: [], assets: [], history: [], picked: new Set(), images: {}, refs: new Map(), rules: {}, kept: {}, type: '전체', shown: null, view: null };
 
 let timer;
 function toast(msg) {
@@ -143,17 +144,97 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && dr
 
 // ── 참고템플릿
 $('format').append(...TYPES.map((t) => h('option', { value: t, textContent: `${t} (${FORMATS[t].w}×${FORMATS[t].h})` })));
+$('topic').append(...Object.entries(TOPICS).map(([value, textContent]) => h('option', { value, textContent })));
 function startDraft({ title, sub, format, tags }) {
-  if (format) $('format').value = format;
-  if (title) { $('title').value = title; $('sub').value = sub ?? ''; }
+  if (format && format !== $('format').value) { $('format').value = format; changeType(); }
+  if (title) { $('title').value = title; $('sub').value = sub ?? ''; $('emphasis').value = ''; }
+  $('topic').value = topicOf([title, ...tags].join(' '));
   $('tags').value = tags.slice(0, 20).join(', ');
-  open('draft'); scrollTo(0, 0); $('title').focus();
+  open('draft'); scrollTo(0, 0); $('format').focus();
 }
 const input = () => {
   const title = $('title').value.trim();
   if (!title) { $('title').focus(); throw new Error('제목을 입력해 주세요.'); }
-  return { title, sub: $('sub').value.trim(), format: $('format').value, tags: $('tags').value.split(',').map((t) => t.trim()).filter(Boolean) };
+  const format = $('format').value, els = chosenAssets().filter((a) => a.kind === 'el').length, emphasis = $('emphasis').value.trim();
+  return { title, sub: $('sub').value.trim(), format, emphasis, topic: $('topic').value, principle: $('principle').value.trim(), rules: S.rules,
+    tags: $('tags').value.split(',').map((t) => t.trim()).filter(Boolean), picks: recommend({ format, rules: S.rules, emphasis, elements: els }) };
 };
+
+// 1~4단계: 유형 → 비교 → 패턴 → 원칙
+function changeType() {
+  S.refs.clear(); $('coverList').replaceChildren();
+  const f = $('format').value, kept = S.kept[f];
+  S.rules = { ...(kept?.rules ?? DEFAULT_RULES[f]) };
+  drawRefs(); drawChecks();
+  $('principle').value = kept?.principle ?? principle(f, S.rules);
+}
+$('format').onchange = changeType;
+on('openType', () => chrome.tabs.create({ url: 'https://www.miricanvas.com/ko/template/' + TYPE_PAGE[$('format').value] }));
+
+async function coverPixels(url) {
+  const src = URL.createObjectURL(await download(url + '?size=400'));
+  try {
+    const img = new Image(); img.src = src; await img.decode();
+    const k = 240 / Math.max(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, c.width, c.height);
+    return [g.getImageData(0, 0, c.width, c.height).data, c.width, c.height];
+  } finally { URL.revokeObjectURL(src); }
+}
+function drawRefs() {
+  $('refN').textContent = S.refs.size ? `${S.refs.size}개 비교 중` : '';
+  $('refClear').hidden = !S.refs.size;
+  $('refs').replaceChildren(...[...S.refs].map(([url, r]) => h('img', { src: url + '?size=240', alt: r.title, title: r.title })));
+}
+function learn() {
+  drawRefs();
+  if (S.refs.size >= MIN) {
+    const c = compare([...S.refs.values()].map((r) => r.result));
+    S.rules = Object.fromEntries(Object.entries(c).filter(([, v]) => v.common).map(([k, v]) => [k, v.value]));
+    $('principle').value = principle($('format').value, S.rules);
+  }
+  drawChecks();
+}
+function drawChecks() {
+  const n = S.refs.size, c = n >= MIN ? compare([...S.refs.values()].map((r) => r.result)) : null, kept = S.kept[$('format').value];
+  $('checkHelp').textContent = c ? `${n}개에서 60% 이상 반복된 것만 공통 규칙으로 골랐어요. 자동 추정이라 틀릴 수 있으니 눈으로 보고 고쳐 주세요.`
+    : n ? `${MIN - n}개 더 고르면 공통 규칙을 찾아드려요.` : kept ? '저장해 둔 내 원칙입니다. 표지를 비교하면 새로 찾아드려요.' : '아직 비교 전이라 기본 규칙을 넣어 두었어요.';
+  $('checks').replaceChildren(...Object.entries(CHECKS).map(([k, { name, options }]) => {
+    const sel = h('select', {}, h('option', { value: '', textContent: '쓰지 않음 (개별 특징)' }), options.map((o) => h('option', { value: o, textContent: o })));
+    sel.value = S.rules[k] ?? '';
+    sel.onchange = () => { if (sel.value) S.rules[k] = sel.value; else delete S.rules[k]; $('principle').value = principle($('format').value, S.rules); };
+    return h('label', { className: 'check' }, name, sel, c && h('small', { textContent: `${c[k].total}개 중 ${c[k].count}개가 '${c[k].value}' → ${c[k].common ? '공통 규칙' : '개별 특징'}` }));
+  }));
+}
+on('covers', async () => {
+  const tab = await activeTab(), kind = pageKind(tab?.url ?? '');
+  if (!/^https:\/\/www\.miricanvas\.com\//.test(tab?.url ?? '')) throw new Error("먼저 '미리캔버스에서 이 유형만 보기'를 눌러 주세요.");
+  const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: scanCovers, args: [kind === 'detail'] });
+  const f = FORMATS[$('format').value], want = shape(f.w, f.h);
+  const list = (result ?? []).filter((x) => allowed(x.url) && shape(x.w, x.h) === want).slice(0, 60);
+  if (!list.length) throw new Error(`이 화면에서 ${$('format').value} 비율의 표지를 찾지 못했어요. 화면을 조금 내린 뒤 다시 눌러 주세요.`);
+  $('coverList').replaceChildren(h('div', { className: 'card' }, h('h3', { textContent: kind === 'detail' ? `비슷한 템플릿 ${list.length}개` : `이 화면의 표지 ${list.length}개` }),
+    result.length > list.length && h('p', { className: 'note', textContent: '비율이 다른 템플릿은 뺐어요.' }),
+    h('div', { className: 'tiles' }, list.map((x) => {
+      const b = h('button', { className: 'pic', title: x.title, aria: { pressed: S.refs.has(x.url), label: x.title || '이름 없는 템플릿' } }, h('img', { src: x.url + '?size=240', alt: '', loading: 'lazy' }));
+      b.onclick = () => run(b, async () => {
+        if (S.refs.has(x.url)) S.refs.delete(x.url);
+        else {
+          const type = $('format').value, result = analyze(...await coverPixels(x.url));
+          if (type !== $('format').value) return;
+          S.refs.set(x.url, { title: x.title, result });
+        }
+        b.setAttribute('aria-pressed', S.refs.has(x.url)); learn();
+      });
+      return h('div', { className: 'tile' }, b);
+    })), h('div', { className: 'row' }, btn('목록 닫기', () => $('coverList').replaceChildren(), 'quiet'))));
+});
+on('refClear', () => { S.refs.clear(); $('coverList').replaceChildren(); drawRefs(); drawChecks(); });
+on('keepRule', async () => {
+  const f = $('format').value;
+  S.kept[f] = { rules: { ...S.rules }, principle: $('principle').value.trim() };
+  await store.set({ kept: S.kept }); toast(`${f} 원칙을 저장했어요. 다음에도 불러옵니다.`);
+});
 const chosenAssets = () => S.assets.filter((a) => S.picked.has(a.id));
 
 async function addAssets(jobs) {
@@ -215,18 +296,18 @@ const urls = [];
 function shots(designs) {
   return h('div', { className: 'shots' }, designs.map((d) => {
     const url = URL.createObjectURL(new Blob([render(d, S.images)], { type: 'image/svg+xml' })); urls.push(url);
-    const name = `${LAYOUTS[d.layout].name} · ${d.palette.name}`;
+    const name = `${d.rank ? d.rank + '순위 ' : ''}${LAYOUTS[d.layout].name} · ${d.palette.name}`;
     return h('button', { onclick: () => { S.view = d; const img = $('viewer').querySelector('img'); img.src = url; img.alt = `${d.title} 시안`; $('viewer').showModal(); }, aria: { label: name + ' 크게 보기' } }, h('img', { src: url, alt: '' }), h('span', { textContent: name }));
   }));
 }
 function showBatch(b) {
   urls.splice(0).forEach((u) => URL.revokeObjectURL(u));
   S.shown = b;
-  $('result').replaceChildren(h('h2', { textContent: '완성한 시안' }), h('p', { className: 'note', textContent: '눌러서 크게 보고 저장할 수 있어요. 배치를 참고해 미리캔버스에서 완성하세요.' }), shots(b.designs));
+  $('result').replaceChildren(...[h('h2', { textContent: b.picks ? '추천 레이아웃' : '완성한 시안' }), h('p', { className: 'note', textContent: '눌러서 크게 보고 저장할 수 있어요. 배치만 참고하고 미리캔버스에서 내 그림과 문구로 완성하세요.' }), b.picks && h('ol', { className: 'picks card' }, b.picks.map((x) => h('li', {}, h('b', { textContent: x.name }), ' — ' + x.why.join(', ')))), shots(b.designs)].filter(Boolean));
   $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-async function keep(designs, by) {
-  const b = { id: crypto.randomUUID(), at: new Date().toISOString(), by, designs };
+async function keep(designs, by, picks) {
+  const b = { id: crypto.randomUUID(), at: new Date().toISOString(), by, designs, picks };
   S.history = [b, ...S.history].slice(0, 50);
   await store.set({ history: S.history }); drawHistory(); showBatch(b);
 }
@@ -239,12 +320,13 @@ function drawHistory() {
 }
 on('make', () => {
   const v = input(), a = chosenAssets(), ids = (k) => a.filter((x) => x.kind === k).map((x) => x.id);
-  return keep(drafts({ ...v, els: ids('el'), bgs: ids('bg') }, crypto.getRandomValues(new Uint32Array(1))[0]), '자동 배치');
+  const palettes = palettesFor(v.topic, v.rules), layouts = v.picks.map((x) => x.id);
+  return keep(drafts({ ...v, layouts, palettes, els: ids('el'), bgs: ids('bg') }, crypto.getRandomValues(new Uint32Array(1))[0]), '규칙 추천', v.picks.map(({ name, why }) => ({ name, why })));
 });
 // 요청문을 만들 때의 소재 번호를 기억해, 나중에 선택이 바뀌어도 답변과 어긋나지 않게 한다
 async function copyPrompt() {
   const v = input(), assets = chosenAssets();
-  await copy(aiPrompt({ ...v, assets }), '요청문을 복사했어요. AI 대화창에 붙여넣으세요.');
+  await copy(aiPrompt({ ...v, topic: TOPICS[v.topic], layouts: v.picks.map((x) => x.id), assets }), '요청문을 복사했어요. AI 대화창에 붙여넣으세요.');
   S.asked = { format: v.format, assets: assets.map(({ id, kind, name }) => ({ id, kind, name })) };
   await store.set({ asked: S.asked });
 }
@@ -264,16 +346,16 @@ on('useAi', async () => {
 });
 
 on('close', () => $('viewer').close());
-on('text', () => copy([S.view.title, S.view.sub, ...S.view.body, S.view.cta].filter(Boolean).join('\n'), '문구를 복사했어요.'));
+on('text', () => copy([S.view.emphasis, S.view.title, S.view.sub, ...S.view.body, S.view.cta].filter(Boolean).join('\n'), '문구를 복사했어요.'));
 on('colors', () => { const p = S.view.palette; return copy(`배경 ${p.bg}\n글자 ${p.ink}\n강조 ${p.accent}\n보조 ${p.soft}`, '색상 코드를 복사했어요.'); });
 on('png', async () => { const f = FORMATS[S.view.format]; saveFile(await svgToPng(render(S.view, S.images), f.w, f.h), `${S.view.title}_시안.png`); });
 
 // ── 시작
-const got = await store.get(['saved', 'assets', 'history', 'asked', 'mode', 'tab']);
-S.saved = got.saved ?? []; S.assets = got.assets ?? []; S.history = got.history ?? []; S.asked = got.asked;
+const got = await store.get(['saved', 'assets', 'history', 'asked', 'mode', 'tab', 'kept']);
+S.saved = got.saved ?? []; S.assets = got.assets ?? []; S.history = got.history ?? []; S.asked = got.asked; S.kept = got.kept ?? {};
 $('mode').checked = got.mode ?? true;
 const blobs = await store.get(S.assets.map((a) => 'asset:' + a.id));
 for (const a of S.assets) S.images[a.id] = blobs['asset:' + a.id];
 $('title').value = '제목을 입력하세요'; $('sub').value = '보조 문구를 입력하세요';
-drawSaved(); drawTrend(); drawAssets(); drawHistory(); open(['trend', 'draft'].includes(got.tab) ? got.tab : 'collect');
+changeType(); drawSaved(); drawTrend(); drawAssets(); drawHistory(); open(['trend', 'draft'].includes(got.tab) ? got.tab : 'collect');
 document.body.dataset.ready = '1';

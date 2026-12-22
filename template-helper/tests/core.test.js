@@ -4,6 +4,7 @@ import { pageKind, parseDetail, parseSearch, tagRanking, toCsv } from '../lib/co
 import { chart, chartDay, isoDay, nextDate, timing } from '../lib/trend.js';
 import { EVENTS, TYPES } from '../lib/season-data.js';
 import { FORMATS, LAYOUTS, PALETTES, aiPrompt, contrast, drafts, parseAi, render, wrap } from '../lib/design.js';
+import { CHECKS, DEFAULT_RULES, TOPICS, TYPE_PAGE, analyze, compare, palettesFor, principle, recommend, topicOf } from '../lib/reference.js';
 import { extraOrigins } from '../lib/assets.js';
 
 const page = (queries, query = {}) => `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ query, props: { pageProps: { dehydratedState: { queries } } } })}</script>`;
@@ -55,16 +56,47 @@ test('순위표: 1년 내내 정상 계산', () => {
 });
 test('시안: 모든 종류·배치가 안전한 SVG', () => {
   for (const format of Object.keys(FORMATS)) for (const layout of Object.keys(LAYOUTS)) {
-    const s = render({ format, layout, palette: PALETTES[0], title: '<script>&"\u0001', sub: 'x'.repeat(80), body: ['가'.repeat(80)], cta: '확인', bg: 'b', els: ['e'] }, { b: 'data:b', e: 'data:e' });
+    const s = render({ format, layout, palette: PALETTES[0], emphasis: '30%', title: '<script>&"\u0001', sub: 'x'.repeat(80), body: ['가'.repeat(80)], cta: '확인', bg: 'b', els: ['e'] }, { b: 'data:b', e: 'data:e' });
     assert.ok(!/<script|NaN|undefined|\u0001/.test(s)); assert.match(s, /data:e/); assert.match(s, /data:b/);
   }
   assert.ok(PALETTES.every((p) => contrast(p.ink, p.bg) >= 7));
   assert.deepEqual(wrap('가나 다라', 10, 25), ['가나', '다라']);
 });
-test('자동 시안은 고른 소재만 쓴다', () => {
-  const out = drafts({ format: 'SNS', title: 't', sub: '', els: ['a', 'b'], bgs: ['c'] }, 7);
-  assert.equal(out.length, 6); assert.equal(new Set(out.map((d) => d.layout)).size, 6);
+test('시안은 추천 배치와 고른 소재만 쓴다', () => {
+  const out = drafts({ format: 'SNS', title: 't', sub: '', els: ['a', 'b'], bgs: ['c'], layouts: ['center', 'focus', 'hero'], palettes: PALETTES }, 7);
+  assert.equal(out.length, 6); assert.deepEqual([...new Set(out.map((d) => d.layout))], ['center', 'focus', 'hero']);
   assert.ok(out.every((d) => d.bg === 'c' && d.els.length && d.els.every((e) => ['a', 'b'].includes(e))));
+});
+const cover = (left) => {
+  const w = 240, h = 135, px = new Uint8ClampedArray(w * h * 4).fill(255);
+  for (const y0 of [40, 60, 80]) for (let y = y0; y < y0 + 10; y++) for (let x = left; x < left + 80; x++) if (x % 4 < 2) px.set([20, 20, 20, 255], (y * w + x) * 4);
+  return analyze(px, w, h);
+};
+test('표지 분석: 정렬·바탕·여백', () => {
+  assert.equal(cover(80).align, '중앙'); assert.equal(cover(16).align, '좌측');
+  assert.equal(cover(16).space, '넉넉함'); assert.equal(cover(16).color, '밝은 바탕 + 강조색 1~2개');
+  for (const [k, v] of Object.entries(cover(16))) assert.ok(CHECKS[k].options.includes(v));
+  assert.equal(analyze(new Uint8ClampedArray(400), 10, 10).color, '진한 바탕');
+});
+test('5개 이상, 60% 이상일 때만 공통 규칙', () => {
+  const L = cover(16), C = cover(80);
+  assert.equal(compare([L, L, L, L]).align.common, false);
+  assert.deepEqual(compare([L, L, L, C, C]).align, { value: '좌측', count: 3, total: 5, common: true });
+  assert.equal(compare([L, L, C, C, { ...C, align: '비대칭' }]).align.common, false);
+});
+test('추천은 규칙을 따른다', () => {
+  assert.equal(recommend({ format: '발표자료', rules: { align: '중앙', space: '넉넉함' } })[0].id, 'cover');
+  assert.equal(recommend({ format: '발표자료', rules: DEFAULT_RULES.발표자료 })[0].id, 'coverLeft');
+  assert.equal(recommend({ format: 'SNS', rules: DEFAULT_RULES.SNS, emphasis: '30%' })[0].id, 'focus');
+  assert.equal(recommend({ format: 'SNS', rules: { align: '비대칭' } })[0].id, 'diagonal');
+  for (const t of Object.keys(TOPICS)) for (const color of CHECKS.color.options) assert.ok(palettesFor(t, { color }).length >= 3);
+  assert.equal(topicOf('여름세일'), '할인'); assert.equal(topicOf('설 연휴 휴무 안내'), '공지');
+});
+test('원칙 문장', () => {
+  assert.equal(principle('SNS', { align: '중앙', color: '밝은 바탕 + 강조색 1~2개', space: '넉넉함' }), 'SNS 템플릿은 글자를 화면 중앙에 두고, 밝은 바탕에 강조색 1~2개만 쓰고, 여백을 충분히 남긴다.');
+  assert.equal(principle('SNS', {}), '');
+  for (const [k, { options }] of Object.entries(CHECKS)) for (const o of options) assert.match(principle('SNS', { [k]: o }), /다\.$/);
+  for (const t of TYPES) assert.ok(TYPE_PAGE[t] && DEFAULT_RULES[t]);
 });
 test('AI 답변 읽기', () => {
   const assets = [{ id: 'A', kind: 'el', name: '꽃' }, { id: 'B', kind: 'bg', name: '하늘' }];

@@ -24,17 +24,33 @@
   <ol id="chart"></ol>
 </section>
 <section role="tabpanel" id="draft" aria-labelledby="t-draft" hidden>
-  <h1>참고 시안 만들기</h1>
-  <div class="grid2"><label>종류<select id="format"></select></label><label>보조 문구<input id="sub" maxlength="80"></label></div>
+  <h1>레이아웃 추천받기</h1>
+  <p class="help">같은 유형의 템플릿을 비교해 반복되는 규칙만 찾고, 그 규칙으로 새 배치를 추천합니다.</p>
+  <h2><b>1</b> 만들 유형 고르기</h2>
+  <label>유형<select id="format"></select></label>
+  <div class="row"><button id="openType">미리캔버스에서 이 유형만 보기</button></div>
+  <h2><b>2</b> 같은 유형 표지 비교하기 <span id="refN"></span></h2>
+  <p class="help">5개 이상 고르세요. 마음에 드는 템플릿을 연 뒤 다시 불러오면 '비슷한 템플릿'도 더할 수 있어요.</p>
+  <div class="row"><button id="covers">화면의 표지 불러오기</button><button id="refClear" class="quiet">비교 비우기</button></div>
+  <div id="coverList"></div><div id="refs" class="strip"></div>
+  <h2><b>3</b> 6가지 패턴 확인하기</h2>
+  <p class="help" id="checkHelp"></p>
+  <div id="checks" class="card"></div>
+  <h2><b>4</b> 나만의 원칙 1줄</h2>
+  <label>규칙만 가져오고 배치·색·그림은 새로 만드세요.<textarea id="principle" rows="3" maxlength="200"></textarea></label>
+  <div class="row"><button id="keepRule">이 유형의 원칙으로 저장</button></div>
+  <h2><b>5</b> 내용과 시선 순서</h2>
+  <div class="grid2"><label>가장 먼저 읽힐 것<input id="emphasis" maxlength="12" placeholder="예: 30%, 15:00"></label><label>주제 분위기<select id="topic"></select></label></div>
   <label>제목<textarea id="title" rows="2" maxlength="60"></textarea></label>
+  <label>보조 문구<input id="sub" maxlength="80"></label>
   <label>참고 태그<input id="tags" placeholder="쉼표로 구분"></label>
-  <h2>내 소재 <span id="assetN"></span></h2>
+  <h2><b>6</b> 내 소재 <span id="assetN"></span></h2>
   <p class="help">미리캔버스에 로그인해 내 요소나 배경이 보이는 화면을 연 뒤 불러오세요. 시안에 쓸 소재를 눌러 고릅니다.</p>
   <div class="row"><button id="scan">화면에서 불러오기</button><button id="file">PC 파일 추가</button><input type="file" id="files" accept="image/png,image/jpeg,image/webp,image/svg+xml" multiple hidden></div>
   <div id="scanned"></div>
   <div class="row" id="assetTools"><button id="allAssets" class="quiet">전체 선택</button><button id="noAssets" class="quiet">선택 해제</button></div>
   <div id="assets" class="tiles"></div>
-  <div class="row main"><button id="make" class="primary">시안 6개 만들기</button></div>
+  <div class="row main"><button id="make" class="primary">레이아웃 추천받기</button></div>
   <details id="ai"><summary>내 AI 구독으로 만들기 (API 키 없음)</summary>
     <ol class="steps">
       <li><span>요청문을 복사하고 AI를 여세요.</span><div class="row"><button data-ai="https://chatgpt.com/">ChatGPT</button><button data-ai="https://claude.ai/new">Claude</button><button id="copyAi" class="quiet">복사만</button></div></li>

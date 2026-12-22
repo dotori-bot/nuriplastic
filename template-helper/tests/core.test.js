@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { pageKind, parseDetail, parseSearch, tagRanking, toCsv } from '../lib/collect.js';
 import { chart, chartDay, isoDay, nextDate, timing } from '../lib/trend.js';
 import { EVENTS, TYPES } from '../lib/season-data.js';
-import { FORMATS, LAYOUTS, PALETTES, aiPrompt, contrast, drafts, parseAi, render, wrap } from '../lib/design.js';
+import { FORMATS, LAYOUTS, PALETTES, aiPrompt, contrast, layoutsFor, slotCount, drafts, parseAi, render, wrap } from '../lib/design.js';
 import { CHECKS, DEFAULT_RULES, TOPICS, TYPE_PAGE, analyze, compare, palettesFor, principle, recommend, topicOf } from '../lib/reference.js';
 import { extraOrigins } from '../lib/assets.js';
 
@@ -107,3 +107,13 @@ test('AI 답변 읽기', () => {
   assert.throws(() => parseAi('모르겠어요', { format: 'SNS' }), /찾지 못했어요/); assert.throws(() => parseAi('{"a":}', { format: 'SNS' }), /잘렸/);
 });
 test('이미지 서버 권한', () => assert.deepEqual(extraOrigins(['https://file.miricanvas.com/a', 'https://cdn.x.com/a', 'https://notmiricanvas.com/a', 'data:image/png']), ['https://cdn.x.com/*', 'https://notmiricanvas.com/*']));
+test('유형별 배치 수와 글자 영역', () => {
+  assert.equal(layoutsFor('발표자료').length, 17); assert.equal(layoutsFor('SNS').length, 17); assert.equal(layoutsFor('포스터').length, 11);
+  assert.ok(!layoutsFor('SNS').some((k) => k.startsWith('cover') && LAYOUTS[k].only));
+  assert.equal(recommend({ format: 'SNS', rules: { align: '좌측', space: '넉넉함' }, topic: '공지' })[0].id, 'snsNotice');
+  assert.ok(recommend({ format: 'SNS', rules: DEFAULT_RULES.SNS, topic: '할인' }).slice(0, 3).some((x) => x.id === 'snsTicket'));
+  const [d] = parseAi('{"designs":[{"layout":"coverBar","title":"a"}]}', { format: 'SNS' });
+  assert.ok(layoutsFor('SNS').includes(d.layout));
+  for (const L of Object.values(LAYOUTS)) for (const [x, y, w, h] of [L.text, ...L.els]) assert.ok(x >= 0 && y >= 0 && x + w <= 1.001 && y + h <= 1.001, L.name);
+  for (const k of Object.keys(LAYOUTS)) assert.ok(slotCount(k) >= 1);
+});

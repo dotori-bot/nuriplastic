@@ -1,6 +1,6 @@
 // 레퍼런스 7단계: 같은 유형의 표지를 비교해 '반복되는 규칙'만 찾고, 그 규칙으로 배치를 추천한다.
 // 원본의 그림·색·배치 좌표는 저장하지 않는다.
-import { LAYOUTS, PALETTES, luminance, slotCount } from './design.js';
+import { LAYOUTS, PALETTES, layoutsFor, luminance, slotCount } from './design.js';
 
 export const TYPE_PAGE = { 카드뉴스: 'card_news', 포스터: 'web_post_ver_poster', 안내문: 'general_document_ver', 발표자료: 'presentation', SNS: 'social_media_square' };
 export const MIN = 5;
@@ -123,18 +123,20 @@ export const topicOf = (text) =>
   /할인|세일|특가|프로모션|홍보|이벤트/.test(text) ? '할인' : /휴무|안내|공지|모집|채용/.test(text) ? '공지' : /건강|교육|보고|계획|소개|수칙|캠페인/.test(text) ? '정보' : '시즌';
 
 /** 규칙에 맞는 배치 순위와 이유 */
-export function recommend({ format, rules, emphasis = '', elements = 0 }, n = 3) {
-  return Object.entries(LAYOUTS).map(([id, L]) => {
+export function recommend({ format, rules, emphasis = '', elements = 0, topic = '' }) {
+  return layoutsFor(format).map((id) => {
+    const L = LAYOUTS[id];
     let score = 0;
     const why = [];
     if (rules.align && L.traits.align === rules.align) { score += 4; why.push(`${rules.align} 정렬`); }
     if (rules.style && L.traits.style === (rules.style === '글자 위주' ? '글자 위주' : '그림·사진 함께')) { score += 2; why.push(rules.style); }
     if (rules.space && L.traits.space === rules.space) { score += 2; why.push(`여백 ${rules.space}`); }
     if (L.best?.includes(format)) { score += 2; why.push(`${format}에 알맞은 구조`); }
+    if (L.topics?.includes(topic)) { score += 2; why.push(`${TOPICS[topic]}에 어울림`); }
     if (id === 'focus') { if (emphasis) { score += 4; why.push(`'${emphasis}'이 가장 먼저 읽힘`); } else score -= 2; }
     if (elements && slotCount(id) >= Math.min(elements, 2)) score += 1;
     return { id, name: L.name, score, why: why.length ? why : ['다른 느낌의 비교용'] };
-  }).sort((a, b) => b.score - a.score).slice(0, n);
+  }).sort((a, b) => b.score - a.score);
 }
 
 /** 주제에 어울리는 색을 앞에 두고, 바탕 밝기 규칙을 지킨다 */

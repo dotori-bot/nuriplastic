@@ -157,7 +157,7 @@ const input = () => {
   if (!title) { $('title').focus(); throw new Error('제목을 입력해 주세요.'); }
   const format = $('format').value, els = chosenAssets().filter((a) => a.kind === 'el').length, emphasis = $('emphasis').value.trim();
   return { title, sub: $('sub').value.trim(), format, emphasis, topic: $('topic').value, principle: $('principle').value.trim(), rules: S.rules,
-    tags: $('tags').value.split(',').map((t) => t.trim()).filter(Boolean), picks: recommend({ format, rules: S.rules, emphasis, elements: els }) };
+    tags: $('tags').value.split(',').map((t) => t.trim()).filter(Boolean), picks: recommend({ format, rules: S.rules, emphasis, topic: $('topic').value, elements: els }) };
 };
 
 // 1~4단계: 유형 → 비교 → 패턴 → 원칙
@@ -303,11 +303,12 @@ function shots(designs) {
 function showBatch(b) {
   urls.splice(0).forEach((u) => URL.revokeObjectURL(u));
   S.shown = b;
-  $('result').replaceChildren(...[h('h2', { textContent: b.picks ? '추천 레이아웃' : '완성한 시안' }), h('p', { className: 'note', textContent: '눌러서 크게 보고 저장할 수 있어요. 배치만 참고하고 미리캔버스에서 내 그림과 문구로 완성하세요.' }), b.picks && h('ol', { className: 'picks card' }, b.picks.map((x) => h('li', {}, h('b', { textContent: x.name }), ' — ' + x.why.join(', ')))), shots(b.designs)].filter(Boolean));
+  $('result').replaceChildren(...[h('h2', { textContent: b.picks ? '추천 레이아웃' : '완성한 시안' }), h('p', { className: 'note', textContent: '눌러서 크게 보고 저장할 수 있어요. 배치만 참고하고 미리캔버스에서 내 그림과 문구로 완성하세요.' }), b.picks && h('ol', { className: 'picks card', start: (b.range?.start ?? 0) + 1 }, b.picks.map((x) => h('li', {}, h('b', { textContent: x.name }), ' — ' + x.why.join(', ')))), shots(b.designs),
+    b.range && h('div', { className: 'row main' }, btn(`다른 배치 보기 (전체 ${b.range.total}종 중 ${b.range.start + 1}~${b.range.start + b.picks.length}위)`, () => suggest(b.range.start + PAGE)))].filter(Boolean));
   $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-async function keep(designs, by, picks) {
-  const b = { id: crypto.randomUUID(), at: new Date().toISOString(), by, designs, picks };
+async function keep(designs, by, picks, range) {
+  const b = { id: crypto.randomUUID(), at: new Date().toISOString(), by, designs, picks, range };
   S.history = [b, ...S.history].slice(0, 50);
   await store.set({ history: S.history }); drawHistory(); showBatch(b);
 }
@@ -318,15 +319,20 @@ function drawHistory() {
     h('div', { className: 'row' }, btn('다시 열기', () => showBatch(b)), btn('삭제', async () => { S.history = S.history.filter((x) => x !== b); await store.set({ history: S.history }); drawHistory(); if (S.shown === b) $('result').replaceChildren(); }, 'quiet'))))
     : [h('p', { className: 'empty', textContent: '만든 시안이 여기에 남아요.' })]));
 }
-on('make', () => {
+const PAGE = 3;
+/** start번째 추천부터 3개를 시안으로 만든다. 끝까지 보면 처음으로 돌아간다 */
+function suggest(start) {
   const v = input(), a = chosenAssets(), ids = (k) => a.filter((x) => x.kind === k).map((x) => x.id);
-  const palettes = palettesFor(v.topic, v.rules), layouts = v.picks.map((x) => x.id);
-  return keep(drafts({ ...v, layouts, palettes, els: ids('el'), bgs: ids('bg') }, crypto.getRandomValues(new Uint32Array(1))[0]), '규칙 추천', v.picks.map(({ name, why }) => ({ name, why })));
-});
+  if (start >= v.picks.length) start = 0;
+  const picks = v.picks.slice(start, start + PAGE), palettes = palettesFor(v.topic, v.rules);
+  const designs = drafts({ ...v, layouts: picks.map((x) => x.id), palettes, els: ids('el'), bgs: ids('bg'), from: start }, crypto.getRandomValues(new Uint32Array(1))[0]);
+  return keep(designs, '규칙 추천', picks.map(({ name, why }) => ({ name, why })), { start, total: v.picks.length });
+}
+on('make', () => suggest(0));
 // 요청문을 만들 때의 소재 번호를 기억해, 나중에 선택이 바뀌어도 답변과 어긋나지 않게 한다
 async function copyPrompt() {
   const v = input(), assets = chosenAssets();
-  await copy(aiPrompt({ ...v, topic: TOPICS[v.topic], layouts: v.picks.map((x) => x.id), assets }), '요청문을 복사했어요. AI 대화창에 붙여넣으세요.');
+  await copy(aiPrompt({ ...v, topic: TOPICS[v.topic], layouts: v.picks.slice(0, 5).map((x) => x.id), assets }), '요청문을 복사했어요. AI 대화창에 붙여넣으세요.');
   S.asked = { format: v.format, assets: assets.map(({ id, kind, name }) => ({ id, kind, name })) };
   await store.set({ asked: S.asked });
 }

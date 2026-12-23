@@ -4,7 +4,7 @@ import { chart, chartDay, isoDay } from './lib/trend.js';
 import { PAGES, cleanContent, contentFor, deckOf, draw, pageText } from './lib/deck.js';
 import { FORMATS, LAYOUTS, aiPrompt, drafts, parseAi } from './lib/design.js';
 import { CHECKS, DEFAULT_RULES, MIN, TOPICS, TYPE_PAGE, analyze, compare, palettesFor, principle, recommend, scanCovers, shape, topicOf } from './lib/reference.js';
-import { EYE, SOURCES, SPEC, cleanKeywords, cleanName, inspect, splitKeywords } from './lib/guide.js';
+import { EYE, SOURCES, SPEC, cleanKeywords, cleanName, inspect, splitKeywords, suggestName } from './lib/guide.js';
 import { allowed, download, extraOrigins, numberSheet, scanPage, svgToPng, toAsset } from './lib/assets.js';
 
 const $ = (id) => document.getElementById(id);
@@ -144,7 +144,7 @@ function drawTrend() {
       h('p', { className: 'meta' }, h('span', { className: 'badge ' + x.tone, textContent: x.label }), ` ${x.grade}등급 · ${x.type} · ${x.left === null ? '1년 내내' : `${x.event} D-${x.left} (${x.date})`}${x.streak ? ` · ${x.streak >= 30 ? '30일 이상' : x.streak + '일'} 연속` : ''}`),
       h('p', { className: 'due ' + x.tone }, h('b', { textContent: '올릴 마감 ' }), x.due),
       h('div', { textContent: x.tip }), h('p', { className: 'els' }, h('b', { textContent: '함께 만들 요소 ' }), x.elements.join(', ')), h('p', { className: 'meta', textContent: x.tags.map((t) => '#' + t).join(' ') }), spark(x.history),
-      h('div', { className: 'row' }, btn('시안 만들기', () => startDraft({ title: x.title, sub: x.sub, format: x.type, tags: x.tags }), 'primary'),
+      h('div', { className: 'row' }, btn('시안 만들기', () => startDraft({ keyword: x.keyword, title: x.title, sub: x.sub, format: x.type, tags: x.tags }), 'primary'),
         btn('태그 복사', () => copy(x.tags.join(', '), '태그를 복사했어요.')),
         btn('요소 복사', () => copy(x.elements.join(', '), '요소 목록을 복사했어요.')),
         btn('미리캔버스 검색', () => chrome.tabs.create({ url: 'https://www.miricanvas.com/ko/template/all-types/' + encodeURIComponent(x.event === '상시 수요' ? x.keyword : x.tags[0]) })))))));
@@ -154,7 +154,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && dr
 // ── 참고템플릿
 $('format').append(...TYPES.map((t) => h('option', { value: t, textContent: `${t} (${FORMATS[t].w}×${FORMATS[t].h})` })));
 $('topic').append(...Object.entries(TOPICS).map(([value, textContent]) => h('option', { value, textContent })));
-function startDraft({ title, sub, format, tags }) {
+function startDraft({ title, sub, format, tags, keyword }) {
+  S.subject = keyword && { title, keyword }; // 제목을 바꾸면 쓰지 않는다
   if (format && format !== $('format').value) { $('format').value = format; changeType(); }
   if (title) { $('title').value = title; $('sub').value = sub ?? ''; $('emphasis').value = ''; }
   $('topic').value = topicOf([title, ...tags].join(' '));
@@ -165,7 +166,7 @@ const input = () => {
   const title = $('title').value.trim();
   if (!title) { $('title').focus(); throw new Error('제목을 입력해 주세요.'); }
   const format = $('format').value, els = chosenAssets().filter((a) => a.kind === 'el').length, emphasis = $('emphasis').value.trim();
-  return { title, sub: $('sub').value.trim(), format, emphasis, topic: $('topic').value, principle: $('principle').value.trim(), rules: S.rules, toc: $('toc').value.split(',').map((t) => t.trim()).filter(Boolean),
+  return { title, subject: S.subject?.title === title ? S.subject.keyword : title, sub: $('sub').value.trim(), format, emphasis, topic: $('topic').value, principle: $('principle').value.trim(), rules: S.rules, toc: $('toc').value.split(',').map((t) => t.trim()).filter(Boolean),
     tags: $('tags').value.split(',').map((t) => t.trim()).filter(Boolean), picks: recommend({ format, rules: S.rules, emphasis, topic: $('topic').value, elements: els }) };
 };
 
@@ -351,6 +352,7 @@ function suggest(start) {
   const picks = v.picks.slice(start, start + PAGE), palettes = palettesFor(v.topic, v.rules);
   const ppt = v.format === '발표자료';
   const designs = drafts({ ...v, layouts: picks.map((x) => x.id), palettes, els: ids('el'), bgs: ids('bg'), from: start }, crypto.getRandomValues(new Uint32Array(1))[0], ppt ? 1 : 2);
+  for (const d of designs) Object.assign(d, { subject: v.subject, topic: v.topic });
   if (ppt) for (const d of designs) d.content = contentFor(v.title, v.toc);
   return keep(designs, '규칙 추천', picks.map(({ name, why }) => ({ name, why })), { start, total: v.picks.length });
 }
@@ -359,7 +361,7 @@ on('make', () => suggest(0));
 async function copyPrompt() {
   const v = input(), assets = chosenAssets();
   await copy(aiPrompt({ ...v, topic: TOPICS[v.topic], layouts: v.picks.slice(0, 5).map((x) => x.id), assets }), '요청문을 복사했어요. AI 대화창에 붙여넣으세요.');
-  S.asked = { format: v.format, assets: assets.map(({ id, kind, name }) => ({ id, kind, name })) };
+  S.asked = { format: v.format, title: v.title, subject: v.subject, topic: v.topic, assets: assets.map(({ id, kind, name }) => ({ id, kind, name })) };
   await store.set({ asked: S.asked });
 }
 on('copyAi', copyPrompt);
@@ -370,10 +372,12 @@ on('sheet', async () => {
   if (!a.length) throw new Error('소재를 고르고 요청문을 먼저 복사해 주세요.');
   saveFile(await numberSheet(a, S.images), '소재번호표.png');
 });
+// AI가 제목을 바꿨으면 요청할 때의 주제 대신 바뀐 제목으로 이름을 만든다
+const sameTitle = (a, b) => !!b && a.replace(/\s+/g, '') === b.replace(/\s+/g, '');
 on('useAi', async () => {
   const text = $('answer').value.trim();
   if (!text) throw new Error('AI 답변을 붙여넣어 주세요.');
-  const designs = parseAi(text, S.asked ?? { format: $('format').value, assets: [] }).map(({ pages, ...d }) => (d.format === '발표자료' ? { ...d, content: cleanContent(pages, d.title) } : d));
+  const designs = parseAi(text, S.asked ?? { format: $('format').value, assets: [] }).map(({ pages, ...d }) => ({ ...d, ...(sameTitle(d.title, S.asked?.title) && { subject: S.asked.subject, topic: S.asked.topic }), ...(d.format === '발표자료' && { content: cleanContent(pages, d.title) }) }));
   await keep(designs, 'AI 구독');
   $('answer').value = '';
 });
@@ -425,8 +429,10 @@ on('cRun', () => {
 on('toCheck', () => {
   const d = S.view, [w, hh] = SPEC[d.format].sizes[0], pages = d.page ? null : deckOf(d);
   $('cType').value = d.format; $('cW').value = w; $('cH').value = hh; $('cVar').value = 1; $('cPages').value = d.content ? 6 : 1; $('cUrl').value = '';
-  $('cText').value = (pages ?? [d]).map(pageText).join('\n'); $('cKeys').value = $('tags').value; $('cName').value = (d.deck ?? d.title).replace(/\n/g, ' ');
-  images = []; drawImages(); $('cResult').replaceChildren(); $('viewer').close(); open('check'); toast('시안 내용을 옮겼어요. 이름과 키워드를 다듬고 검사하세요.');
+  $('cText').value = (pages ?? [d]).map(pageText).join('\n'); $('cKeys').value = $('tags').value;
+  const subject = d.subject ?? d.deck ?? d.title;
+  $('cName').value = suggestName({ subject, topic: d.topic ?? topicOf(subject), palette: d.palette });
+  images = []; drawImages(); $('cResult').replaceChildren(); $('viewer').close(); open('check'); toast('시안 내용을 옮겼어요. 이름은 공식 순서(색상·느낌·주제·용도)로 만든 초안이니 디자인과 맞는지 보세요.');
 });
 
 // ── 시작

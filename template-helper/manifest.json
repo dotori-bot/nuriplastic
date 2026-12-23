@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "누리 템플릿 도우미",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "미리캔버스 템플릿 작가용: 키워드 콜렉터 · 스톡트렌드 · 참고템플릿",
   "minimum_chrome_version": "116",
   "permissions": ["sidePanel", "scripting", "storage", "unlimitedStorage"],

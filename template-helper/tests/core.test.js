@@ -6,7 +6,7 @@ import { TYPES } from '../lib/season-data.js';
 import { FORMATS, LAYOUTS, PALETTES, aiPrompt, contrast, layoutsFor, slotCount, drafts, parseAi, render, wrap } from '../lib/design.js';
 import { CHECKS, DEFAULT_RULES, TOPICS, TYPE_PAGE, analyze, compare, palettesFor, principle, recommend, topicOf } from '../lib/reference.js';
 import { PAGES, cleanContent, contentFor, deckOf, draw, familyOf, pageText } from '../lib/deck.js';
-import { EYE, SOURCES, checkSize, cleanKeywords, inspect, splitKeywords } from '../lib/guide.js';
+import { EYE, SOURCES, checkSize, cleanKeywords, inspect, splitKeywords, suggestName } from '../lib/guide.js';
 import { extraOrigins } from '../lib/assets.js';
 
 const page = (queries, query = {}) => `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ query, props: { pageProps: { dehydratedState: { queries } } } })}</script>`;
@@ -163,4 +163,13 @@ test('절기·복날 날짜와 올릴 마감', () => {
   assert.match(deadlineText(47, D('2027-02-07')), /12월 25일까지 올리세요 \(3일 남음/); assert.match(deadlineText(44, D('2027-02-07')), /오늘 마감/);
   assert.match(deadlineText(35, D('2027-02-07')), /1월 8일까지/); assert.match(deadlineText(3, D('2026-12-25')), /내년용/);
   const banned = chart(D('2026-12-22')).flatMap((x) => x.tags).filter((t) => cleanKeywords([t])[0] !== t); assert.deepEqual(banned, []);
+});
+test('이름 초안: 공식 순서로 만들고 유형 이름은 넣지 않는다', () => {
+  const make = (subject, topic, palette = PALETTES[0]) => suggestName({ subject, topic, palette });
+  assert.equal(make('벚꽃 축제 포스터', '시즌', PALETTES[3]), '분홍 따뜻한 벚꽃 축제 홍보'); assert.equal(make('설 연휴\n휴무 안내', '공지'), '크림 깔끔한 설 연휴 휴무 안내');
+  assert.equal(make('화이트데이 이벤트', '할인'), '크림 강렬한 화이트데이 이벤트 홍보'); assert.equal(make('현충일 추모 카드', '시즌'), '크림 정갈한 현충일 추모');
+  assert.equal(make('송년회 초대장', '시즌', PALETTES[7]), '버건디 따뜻한 송년회 초대');
+  const ai = (bg, accent) => make('봄 세일', '할인', { name: 'AI 추천', bg, accent });
+  assert.match(ai('#ffffff', '#2667c9'), /^파랑 /); assert.match(ai('#111111', '#ffcc00'), /^검정 /); assert.match(ai('#ffffff', '#c8372d'), /^빨강 /);
+  for (const x of chart(D('2026-12-22'), 1, 999)) for (const p of PALETTES) { const name = make(x.keyword, topicOf([x.title, ...x.tags].join(' ')), p); assert.equal(levels({ name }, 'fix') + levels({ name }, 'look'), '', name); }
 });

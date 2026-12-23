@@ -29,6 +29,31 @@ export const cleanKeywords = (list) => [...new Set(list.map(strip).filter(Boolea
 /** 금지어를 뺀 이름. 남는 말이 어색할 수 있어 사람이 한 번 봐야 한다 */
 export const cleanName = strip;
 
+const PURPOSE = '안내|홍보|모집|초대|인사|축하|광고|소개|공고|캠페인|예방|수칙|계획|보고|교육|공지|기념|신청|감사|돕기|시간표|정보|추모|응원|편지|규칙|소개서|계획서|보고서';
+const STYLE_OF = { 할인: '강렬한', 공지: '깔끔한', 시즌: '따뜻한', 정보: '심플한' }, PURPOSE_OF = { 할인: '홍보', 공지: '안내', 시즌: '인사', 정보: '안내' };
+/** 시안 색에서 이름에 쓸 색상 말을 고른다. 배경이 흰색에 가까우면 강조색을 본다 */
+export function colorWord({ name = '', bg, accent }) {
+  if (name === '와인 레드') return '버건디';
+  const said = name.match(new RegExp(COLORS))?.[0];
+  if (said) return said === '하늘' ? '하늘색' : said;
+  const hsl = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+    return { l, s: d && d / (1 - Math.abs(2 * l - 1)), h: d && 60 * (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) };
+  };
+  const base = hsl(bg), { h, s, l } = base.l > .85 ? hsl(accent) : base;
+  if (s < .12) return l < .25 ? '검정' : l > .85 ? '흰색' : '회색';
+  if (h >= 15 && h < 45 && l < .4) return '갈색';
+  return [[15, '빨강'], [42, '주황'], [68, '노랑'], [165, '초록'], [195, '청록'], [225, '파랑'], [255, '남색'], [290, '보라'], [345, '분홍'], [361, '빨강']].find(([end]) => h < end)[1];
+}
+/** 공식 순서(색상 + 느낌 + 주제 + 용도)로 이름 초안을 만든다. 유형 이름은 넣지 않는다 */
+export function suggestName({ subject, topic, palette }) {
+  // 초대장·안내문은 용도만 남기고, 유형으로 읽힐 수 있는 끝말은 뺀다
+  let what = strip(subject.replace(/\s+/g, ' ')).replace(/초대장/g, '초대').replace(/안내문/g, '안내').replace(/메뉴판/g, '메뉴').replace(new RegExp(MAYBE.join('|'), 'g'), ' ').replace(/ 카드(?= |$)/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!new RegExp(`(${PURPOSE})$`).test(what)) what = `${what} ${/(축제|행사|파티|대회|이벤트)$/.test(what) ? '홍보' : /메뉴$/.test(what) ? '안내' : PURPOSE_OF[topic] ?? '안내'}`.trim();
+  const plain = what.replace(/화이트데이|블랙프라이데이/g, ''), has = (re) => new RegExp(re, 'i').test(plain); // 색이 아닌 행사 이름
+  return [has(COLORS) ? '' : colorWord(palette), has(STYLES) ? '' : /추모|기념/.test(what) ? '정갈한' : STYLE_OF[topic] ?? '심플한', what].filter(Boolean).join(' ');
+}
+
 const near = (a, b) => Math.abs(a / b - 1) < .015;
 export function checkSize(type, w, h) {
   const spec = SPEC[type];
